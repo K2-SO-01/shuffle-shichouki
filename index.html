@@ -155,7 +155,7 @@ $('go').onclick=async()=>{const g=$('go');g.disabled=true;g.textContent='曲を�
  for(const k of sel){const [t,id]=k.split('|');try{all=all.concat(await load(t,id))}catch(e){toast('読み込み失敗したジャンルがある')}}
  updGo();start(all)};
 // seconds
-const SECS=[[10,'10秒'],[15,'15秒'],[30,'30秒（フル試聴）']];
+const SECS=[[10,'10秒'],[15,'15秒'],[30,'30秒']];
 function drawSecs(){$('secs').innerHTML=SECS.map(([v,l])=>`<button data-s="${v}" class="${v===secs?'on':''}">サビ ${l}</button>`).join('')}
 $('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;secs=Number(b.dataset.s);store.set('secs',secs);drawSecs()};drawSecs();
 // playback
