@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141019">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="試聴機">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>シャッフル試聴機</title>
+<style>
+:root{--bg:#141019;--card:#1f1828;--chip:#2a2233;--ink:#fff;--sub:#a99fb4;--acc:#ff8fa3;--accInk:#141019}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Hiragino Sans",sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:12px 16px}
+/* player */
+.player{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;max-width:560px;margin:0 auto}
+.np{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:12px}
+.np img{width:84px;height:84px;border-radius:10px;background:var(--chip);object-fit:cover;flex:none}
+.np .meta{flex:1}
+.np .t{font-weight:700;font-size:17px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.np .a{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np .s{color:var(--sub);font-size:12px;margin-top:2px}
+.bar{height:4px;background:var(--chip);border-radius:2px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s linear}
+.ctl{display:flex;gap:10px;margin-top:10px}
+.ctl button{height:54px;border-radius:14px;background:var(--chip);font-size:22px;display:flex;align-items:center;justify-content:center}
+.ctl .like{flex:1}
+.ctl .play{flex:1.4;background:var(--acc);color:var(--accInk)}
+.ctl .skip{flex:1}
+.like.on{color:var(--acc)}
+.secs{display:flex;gap:6px;margin-top:10px}
+.secs button{flex:1;height:36px;border-radius:10px;background:var(--chip);font-size:13px;color:var(--sub)}
+.secs button.on{background:#3b2f4a;color:#fff;font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#141019;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1}
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:#0f0c13ee;backdrop-filter:blur(10px);padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #2a2233}
+.tabs button{flex:1;height:56px;border-radius:12px;font-size:12px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button b{font-size:20px;line-height:1}
+.tabs button.on{color:var(--acc)}
+.view{display:none}.view.on{display:block}
+h2{font-size:13px;color:var(--sub);font-weight:600;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:8px 14px;border-radius:999px;background:var(--chip);font-size:14px}
+.chip.on{background:var(--acc);color:var(--accInk);font-weight:700}
+.go{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));margin-top:18px;width:100%;height:52px;border-radius:14px;background:var(--acc);color:var(--accInk);font-weight:800;font-size:16px;box-shadow:0 6px 20px #0008}
+.go:disabled{background:var(--chip);color:var(--sub);box-shadow:none}
+.row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #221b2b}
+.row img{width:48px;height:48px;border-radius:6px;background:var(--chip);flex:none}
+.row .m{flex:1}
+.row .t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .a{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:12px;background:var(--chip);font-size:18px;flex:none;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff}
+.ib.on{color:var(--acc)}
+.search{display:flex;gap:8px;margin-top:6px}
+.search input{flex:1;height:48px;border-radius:12px;border:0;background:var(--chip);color:#fff;padding:0 14px;font-size:16px}
+.search button{height:48px;padding:0 18px;border-radius:12px;background:var(--acc);color:var(--accInk);font-weight:700}
+.small{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.small button{height:40px;padding:0 14px;border-radius:10px;background:var(--chip);font-size:14px}
+.empty{color:var(--sub);font-size:14px;padding:24px 4px;text-align:center}
+.note{color:var(--sub);font-size:12px;margin-top:14px;line-height:1.6}
+textarea{width:100%;height:90px;background:var(--chip);color:#fff;border:0;border-radius:12px;padding:10px;font:13px ui-monospace,monospace}
+@media(min-width:900px){body{padding-bottom:20px}.tabs{position:static;max-width:560px;margin:0 auto;border:0;background:none;padding:0 16px}.go{bottom:12px}.toast{bottom:24px}}
+</style>
+</head>
+<body>
+<div class="player">
+  <div class="np">
+    <img id="art" alt="">
+    <div class="meta">
+      <div class="t" id="nt">ジャンルを選んで始めよう</div>
+      <div class="a" id="na">下のタブから</div>
+      <div class="s" id="ns"></div>
+      <div class="bar"><i id="prog"></i></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button class="like" id="like" aria-label="お気に入り">♡</button>
+    <button class="play" id="play" aria-label="再生・一時停止">▶</button>
+    <button class="skip" id="skip" aria-label="次の曲">⏭</button>
+  </div>
+  <div class="secs" id="secs"></div>
+</div>
+
+<div class="wrap">
+  <section class="view on" id="v-genre">
+    <div id="srcs"></div>
+    <button class="go" id="go" disabled>ジャンルを選んで</button>
+  </section>
+
+  <section class="view" id="v-search">
+    <h2>Apple Musicの全楽曲から検索</h2>
+    <form class="search" id="sf"><input id="q" type="search" placeholder="曲名・アーティスト名" enterkeyhint="search" autocomplete="off"><button>検索</button></form>
+    <div class="small" id="sbar" hidden><button id="sshuf">この結果でシャッフル</button></div>
+    <div id="sres"></div>
+  </section>
+
+  <section class="view" id="v-like">
+    <h2 id="lh">お気に入り</h2>
+    <div class="small"><button id="lshuf">♥だけでシャッフル</button><button id="lcopy">PC用コードをコピー</button></div>
+    <div id="llist"></div>
+    <p class="note">「♪」を押すとApple Musicのアプリが開くから、そこからプレイリストに追加して。<br>まとめて入れたいときは「PC用コードをコピー」を押して、PCのシャッフル試聴機の「スマホから取り込む」に貼れば、一気にプレイリストに入る。</p>
+  </section>
+</div>
+
+<nav class="tabs">
+  <button class="on" data-v="genre"><b>◎</b>ジャンル</button>
+  <button data-v="search"><b>⌕</b>検索</button>
+  <button data-v="like"><b>♥</b>お気に入り</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const SRC=[
+ {cat:'全曲',items:[['完全ランダム','rnd','']]},
+ {cat:'ランキング',items:[['日本 トップ100','pl','jp100'],['グローバル トップ100','pl','gl100'],['バイラル J-Pop','pl','viralj'],['バイラル 世界','pl','viral'],['iTunes 総合','rss','']]},
+ {cat:'カラオケ',items:[['カラオケヒット','pl','karaoke'],['盛り上がるカラオケ','pl','moriage'],['カラオケベスト100','pl','kara100'],['ボカロ カラオケ','pl','vocakara']]},
+ {cat:'ジャンル別ランキング',items:[['J-Pop','rss','27'],['洋楽ポップ','rss','14'],['ヒップホップ','rss','18'],['R&B','rss','15'],['ロック','rss','21'],['オルタナ','rss','20'],['アニメ','rss','29'],['K-Pop','rss','51'],['エレクトロ','rss','7'],['ダンス','rss','17'],['歌謡曲','rss','30'],['演歌','rss','28'],['ジャズ','rss','11'],['クラシック','rss','5'],['サントラ','rss','16'],['メタル','rss','1153'],['レゲエ','rss','24']]},
+ {cat:'プレイリスト',items:[['J-ヒップホップ','pl','jhh'],['洋楽ヒッツ','pl','yogaku'],['懐かしの洋楽','pl','natsuyo'],['覇権アニソン','pl','anison'],['ボカロ ベスト','pl','voca'],['K-Pop 最新','pl','kpop']]}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let likes=store.get('likes',{}), secs=store.get('secs',15), sel=new Set(store.get('sel',[]));
+let lists=null, pool=[], cur=null, playing=false, lastSearch=[];
+const cache={};
+const audio=new Audio(); audio.preload='auto';
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)}
+const conv=x=>({id:String(x.trackId),n:x.trackName,a:x.artistName,p:x.previewUrl,art:(x.artworkUrl100||'').replace('100x100','300x300'),u:x.trackViewUrl});
+async function lookup(ids){let out=[];for(let i=0;i<ids.length;i+=150){const j=await fetch('https://itunes.apple.com/lookup?country=jp&entity=song&id='+ids.slice(i,i+150).join(',')).then(r=>r.json());out=out.concat((j.results||[]).filter(x=>x.kind==='song').map(conv))}return out}
+async function search(term,limit){const j=await fetch(`https://itunes.apple.com/search?country=jp&media=music&entity=song&limit=${limit||50}&term=${encodeURIComponent(term)}`).then(r=>r.json());return (j.results||[]).filter(x=>x.kind==='song').map(conv)}
+const KANA='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわがぎぐげござじずぜぞだでどばびぶべぼ',ABC='abcdefghijklmnoprstuwy',WORDS=['love','night','summer','dream','heart','fire','blue','rain','star','home','life','run','sky','girl','time','light','dance','city','moon','恋','夜','夢','空','春','夏','雨','花','君','涙','光','風','海','星','心','街','青','愛','雪','桜','朝'];
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+async function load(t,id){
+ if(t==='rnd'){const terms=[0,1,2,3].map(()=>{const m=Math.random();return m<.35?rnd(KANA)+rnd(KANA):m<.6?rnd(ABC)+rnd(ABC):rnd(WORDS)});const r=await Promise.all(terms.map(x=>search(x,60).catch(()=>[])));return r.flat()}
+ const k=t+id; if(cache[k])return cache[k];
+ if(t==='pl'){if(!lists)lists=await fetch('lists.json').then(r=>r.json());return cache[k]=await lookup((lists[id]||'').split(',').filter(Boolean))}
+ if(t==='rss'){const j=await fetch(`https://itunes.apple.com/jp/rss/topsongs/limit=100${id?'/genre='+id:''}/json`).then(r=>r.json());const ids=(j.feed?.entry||[]).map(e=>e.id?.attributes?.['im:id']).filter(Boolean);return cache[k]=await lookup(ids)}
+ return []}
+// sources UI
+$('srcs').innerHTML=SRC.map(s=>`<h2>${esc(s.cat)}</h2><div class="chips">${s.items.map(([n,t,id])=>`<button class="chip${sel.has(t+'|'+id)?' on':''}" data-k="${esc(t+'|'+id)}">${esc(n)}</button>`).join('')}</div>`).join('');
+function updGo(){const g=$('go');g.disabled=!sel.size;g.textContent=sel.size?`▶ ${sel.size}個のジャンルでシャッフル`:'ジャンルを選んで（複数OK）'}
+$('srcs').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on');store.set('sel',[...sel]);updGo()};
+updGo();
+$('go').onclick=async()=>{const g=$('go');g.disabled=true;g.textContent='曲を集め中…';let all=[];
+ for(const k of sel){const [t,id]=k.split('|');try{all=all.concat(await load(t,id))}catch(e){toast('読み込み失敗したジャンルがある')}}
+ updGo();start(all)};
+// seconds
+const SECS=[[10,'10秒'],[15,'15秒'],[30,'30秒（フル試聴）']];
+function drawSecs(){$('secs').innerHTML=SECS.map(([v,l])=>`<button data-s="${v}" class="${v===secs?'on':''}">サビ ${l}</button>`).join('')}
+$('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;secs=Number(b.dataset.s);store.set('secs',secs);drawSecs()};drawSecs();
+// playback
+function start(list){const m=new Map();list.forEach(s=>s.p&&m.set(s.id,s));pool=[...m.values()];if(!pool.length){toast('流せる曲が見つからなかった');return}toast(`${pool.length}曲からランダム再生`);next()}
+function show(s){cur=s;$('art').src=s.art||'';$('nt').textContent=s.n;$('na').textContent=s.a;$('ns').textContent=pool.length?`残り${pool.length}曲`:'';updLike();
+ if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:s.n,artist:s.a,artwork:s.art?[{src:s.art,sizes:'300x300',type:'image/jpeg'}]:[]})}}
+function next(){if(!pool.length){audio.pause();setPlay(false);$('ns').textContent='全部流し終わった';return}
+ const s=pool.splice(Math.floor(Math.random()*pool.length),1)[0];show(s);playSrc(s.p)}
+function playSrc(src){audio.src=src;audio.currentTime=0;audio.play().then(()=>setPlay(true)).catch(()=>{setPlay(false);toast('▶ を押して再生して')})}
+function playOne(s){pool=[];show(s);playSrc(s.p)}
+function setPlay(v){playing=v;$('play').textContent=v?'⏸':'▶'}
+audio.ontimeupdate=()=>{const d=Math.min(secs,audio.duration||secs);$('prog').style.width=Math.min(100,audio.currentTime/d*100)+'%';if(audio.currentTime>=secs&&!audio.paused){pool.length?next():(audio.pause(),setPlay(false))}};
+audio.onended=()=>{pool.length?next():setPlay(false)};
+$('play').onclick=()=>{if(!cur){if(sel.size)$('go').click();else toast('先にジャンルを選んで');return}if(audio.paused){audio.play().then(()=>setPlay(true)).catch(()=>{})}else{audio.pause();setPlay(false)}};
+$('skip').onclick=()=>{if(pool.length)next();else toast('次の曲がない')};
+if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('nexttrack',()=>pool.length&&next());navigator.mediaSession.setActionHandler('play',()=>audio.play().then(()=>setPlay(true)));navigator.mediaSession.setActionHandler('pause',()=>{audio.pause();setPlay(false)})}
+// likes
+function updLike(){const on=cur&&likes[cur.id];$('like').textContent=on?'♥':'♡';$('like').classList.toggle('on',!!on)}
+function toggleLike(s){if(likes[s.id]){delete likes[s.id];toast('お気に入りから外した')}else{likes[s.id]={...s,t:Date.now()};toast(`♥ ${s.n}`)}store.set('likes',likes);updLike();drawLikes()}
+$('like').onclick=()=>{if(!cur){toast('まだ何も流れてない');return}toggleLike(cur)};
+const rowHTML=(s,i,kind)=>`<div class="row"><img src="${esc(s.art)}" alt="" loading="lazy"><div class="m"><div class="t">${esc(s.n)}</div><div class="a">${esc(s.a)}</div></div><button class="ib" data-act="play" data-i="${i}" data-kind="${kind}" aria-label="試聴">▶</button>${kind==='like'?`<a class="ib" href="${esc(s.u)}" target="_blank" rel="noopener" aria-label="Apple Musicで開く">♪</a><button class="ib" data-act="del" data-i="${i}" data-kind="like" aria-label="外す">×</button>`:`<button class="ib${likes[s.id]?' on':''}" data-act="like" data-i="${i}" data-kind="${kind}" aria-label="お気に入り">${likes[s.id]?'♥':'♡'}</button>`}</div>`;
+const likeArr=()=>Object.values(likes).sort((a,b)=>b.t-a.t);
+function drawLikes(){const a=likeArr();$('lh').textContent=`お気に入り ${a.length}曲`;$('llist').innerHTML=a.length?a.map((s,i)=>rowHTML(s,i,'like')).join(''):'<div class="empty">再生中に ♡ を押すとここに溜まる</div>';if(lastSearch.length)drawSearch()}
+function onRow(e){const b=e.target.closest('button[data-act]');if(!b)return;const arr=b.dataset.kind==='like'?likeArr():lastSearch;const s=arr[Number(b.dataset.i)];if(!s)return;
+ if(b.dataset.act==='play')playOne(s);else if(b.dataset.act==='like')toggleLike(s);else if(b.dataset.act==='del'){delete likes[s.id];store.set('likes',likes);updLike();drawLikes()}}
+$('llist').onclick=onRow;$('sres').onclick=onRow;
+$('lshuf').onclick=()=>{const a=likeArr();a.length?start(a):toast('まだ♥がない')};
+$('lcopy').onclick=async()=>{const code=likeArr().map(s=>s.id).join(',');if(!code){toast('まだ♥がない');return}try{await navigator.clipboard.writeText(code);toast('コピーした')}catch(e){prompt('これをコピーして',code)}};
+// search
+function drawSearch(){$('sbar').hidden=!lastSearch.length;$('sres').innerHTML=lastSearch.length?lastSearch.map((s,i)=>rowHTML(s,i,'search')).join(''):'<div class="empty">見つからなかった</div>'}
+$('sf').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('sres').innerHTML='<div class="empty">探し中…</div>';try{lastSearch=(await search(q,50)).filter(s=>s.p)}catch(err){lastSearch=[]}drawSearch()};
+$('sshuf').onclick=()=>start(lastSearch.slice());
+// tabs
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));window.scrollTo(0,0)};
+drawLikes();
+}
+</script>
+</body>
+</html>
