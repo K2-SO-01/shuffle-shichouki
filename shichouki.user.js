@@ -173,17 +173,19 @@ function chorusOf(s) {
   if (s.id in st.chorus) return Promise.resolve(withSec(s.id));
   if (pending[s.id]) return pending[s.id];
   return pending[s.id] = (async () => {
-    let r = null;
+    let r = null, netFail = false;
     try {
       if (s.lyr !== false) {
         const res = await api(`/v1/catalog/${SF}/songs/${s.id}/lyrics`);
         if (res.ok) { const j = await res.json(); const t = j?.data?.[0]?.attributes?.ttml || ''; if (t) r = analyzeTTML(t); }
+        else if (res.status >= 500 || res.status === 429) netFail = true;
       }
-    } catch (e) {}
+    } catch (e) { netFail = true; }
+    delete pending[s.id];
     if (r) { secMem[s.id] = r.sections; lyrMem[s.id] = r.lines; }
+    if (netFail && !r) return null;           // 通信の失敗は「歌詞なし」として覚えない（次の機会にまた調べる）
     st.chorus[s.id] = r ? { start: Math.round(r.start * 10) / 10, len: Math.round(r.len), how: r.how } : null;
     saveChorus();
-    delete pending[s.id];
     return withSec(s.id);
   })();
 }
@@ -399,7 +401,15 @@ async function playSong(s) {
       try { mk.pause(); } catch (e) {}
       setVol(0); audio.src = s.p;
       await T(audio.play(), 6000, 'audio');
-    } else throw Object.assign(new Error('nosrc'), { name: 'NoSource' });
+    } else {
+      // 歌詞も試聴音源も無い曲は、曲の3割あたり（だいたい1回目のサビ前後）から流す
+      const x = Math.min(60, (s.dur || 200) * 0.3);
+      P.engine = 'mk'; s.seg = { start: x, len: 30, how: 'guess' };
+      setVol(0);
+      await T(mk.setQueue({ song: s.id, startTime: x, startPlaying: true }), 7000, 'setQueue');
+      if (!alive(g)) return;
+      if (!mk.isPlaying) await T(mk.play(), 4000, 'play');
+    }
     if (!alive(g)) return;
     setVol(st.vol, fadeIn());
     P.failRun = 0; P.endGen = -1; P.fadeGen = -1;
