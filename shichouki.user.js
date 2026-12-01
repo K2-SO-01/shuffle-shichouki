@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.0.0
+// @version      2.0.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -786,6 +786,11 @@ const UI = {};
   <div class="toast" id="shk-toast"></div>`;
   document.body.append(root);
   const $ = id => root.querySelector('#shk-' + id);
+  $('np').innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">${ICON.down}</button><div class="empty">まだ何も流れてない</div>`;
+  // 全画面プレーヤーは下にスワイプでも閉じる
+  let swY = null;
+  root.addEventListener('touchstart', e => { if (root.classList.contains('sheet') && e.target.closest('.np,.sheetbg')) swY = e.touches[0].clientY; else swY = null; }, { passive: true });
+  root.addEventListener('touchend', e => { if (swY != null && e.changedTouches[0].clientY - swY > 90 && !$('np').scrollTop) root.classList.remove('sheet'); swY = null; }, { passive: true });
   const isMobile = () => matchMedia('(max-width: 760px)').matches;
   root.addEventListener('submit', e => { if (e.target.id === 'shk-msf') { e.preventDefault(); const v = root.querySelector('#shk-q2').value; root.querySelector('#shk-q2').blur(); doSearch(false, v); } });
   let view = 'find', searchRes = [], lastQ = '', searchOff = 0;
@@ -946,7 +951,7 @@ const UI = {};
   }
   $('q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { doSearch(false); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
   root.addEventListener('click', async e => {
-    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { root.classList.add('sheet'); return; }
+    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { if (P.cur) root.classList.add('sheet'); else UI.toast('まだ何も流れてない'); return; }
     const nav = e.target.closest('.nav'); if (nav) { root.classList.remove('sheet'); view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
     const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
     const qp = e.target.closest('.qp'); if (qp) { const k = qp.closest('.tile').dataset.k; playSources([k], qp.closest('.tile').querySelector('.nm')?.textContent || ''); return; }
