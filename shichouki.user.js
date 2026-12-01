@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.4.2
+// @version      1.5.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -279,21 +279,20 @@ const segLen = s => {
 async function playSong(s, opts) {
   opts = opts || {};
   if (blocked(s)) { P.busy = false; return next(); }
-  P.busy = true; stopAll(); P.cur = s; P.played.add(s.id);
+  P.busy = true; audio.pause(); P.cur = s; P.played.add(s.id);
   UI.nowPlaying(s, null);
   const c = await chorusOf(s);
   if (!c && !s.p) { try { const j = await api(`/v1/catalog/${SF}/songs/${s.id}`).then(r => r.json()); const x = j.data?.[0]; if (x) Object.assign(s, conv(x)); } catch (e) {} }
   if (P.cur !== s) { P.busy = false; return; }
   try {
-    setVol(0);
     if (c) {
       P.engine = 'mk'; s.seg = { start: c.start, len: c.len, how: c.how, sections: c.sections };
-      await mk.setQueue({ song: s.id }); await mk.play(); await seekSure(c.start);
+      await mk.setQueue({ song: s.id, startTime: c.start, startPlaying: true }); if (!mk.isPlaying) await mk.play(); if (Math.abs((mk.currentPlaybackTime || 0) - c.start) > 3) await seekSure(c.start);
     } else if (s.p) {
       P.engine = 'pv'; s.seg = { start: 0, len: 30, how: 'preview' };
-      audio.src = s.p; await audio.play();
+      try { mk.pause(); } catch (e) {} audio.src = s.p; await audio.play();
     } else { P.busy = false; return next(); }
-    setVol(st.vol, 450);
+    setVol(st.vol, 250);
     pushHist(s);
     UI.nowPlaying(s, s.seg);
   } catch (e) {
@@ -350,7 +349,7 @@ async function refill() {
   refilling = false; UI.queue();
 }
 async function next() {
-  if (P.station) { P.busy = true; stationTok++; setVol(0, 250); setTimeout(() => { mk.skipToNextItem().catch(() => { P.busy = false; }); setTimeout(() => { P.busy = false; }, 8000); }, 260); return; }
+  if (P.station) { P.busy = true; stationTok++; mk.skipToNextItem().catch(() => { P.busy = false; }); setTimeout(() => { P.busy = false; }, 8000); return; }
   if (P.full) { mk.skipToNextItem().catch(() => {}); return; }
   if (P.busy) return;
   let s = P.upcoming.shift() || pickOne();
@@ -415,7 +414,7 @@ setInterval(() => {
   if (P.full) return;
   const playing = P.engine === 'mk' ? mk.isPlaying : !audio.paused;
   if (!playing) return;
-  if (p.c >= p.d - 0.6 && !fading) { fading = true; setVol(0, 500); setTimeout(() => { fading = false; next(); }, 520); }
+  if (p.c >= p.d - 0.5 && !fading) { fading = true; setVol(0.15, 350); next().finally(() => { fading = false; }); }
 }, 200);
 audio.onended = () => { if (!P.full) next(); };
 function pushHist(s) {
