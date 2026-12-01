@@ -631,6 +631,7 @@ setInterval(() => {
   if (p.c >= p.d - (fo ? 0.1 : 0.4)) autoNext();
 }, 200);
 audio.onended = () => { if (!P.full && P.engine === 'pv') autoNext(); };
+window.__shkDbg = { P, st, get gen() { return gen; } };   // 調子が悪いときの診断用
 function pushHist(s) {
   histSet = null;
   st.hist = st.hist.filter(h => h.id !== s.id);
