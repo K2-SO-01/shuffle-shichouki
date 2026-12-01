@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.4.0
+// @version      2.4.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -19,7 +19,7 @@ if (window.top !== window || window.__shk) return; window.__shk = true;
 const API = 'https://amp-api.music.apple.com';
 const PL_NAME = 'シャッフルで見つけた曲';
 const SF = 'jp';
-const VER = '2.4.0';
+const VER = '2.4.1';
 
 /* ---------------- データソース ---------------- */
 const SRC = [
@@ -1331,11 +1331,11 @@ const UI = {};
   }
   $('q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { doSearch(false); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
   root.addEventListener('click', async e => {
-    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { if (P.cur) { root.classList.add('sheet'); root.dataset.sm = ''; root.querySelectorAll('[data-sm]').forEach(x => x.classList.remove('on')); } else UI.toast('まだ何も流れてない'); return; }
+    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { if (P.cur) { root.classList.add('sheet'); root.dataset.sm = ''; root.querySelectorAll('button[data-sm]').forEach(x => x.classList.remove('on')); } else UI.toast('まだ何も流れてない'); return; }
     const nav = e.target.closest('.nav'); if (nav) { root.classList.remove('sheet'); view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
     const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
     if (e.target.closest('[data-like]')) { like(); return; }
-    const smb = e.target.closest('[data-sm]'); if (smb) { const m = smb.dataset.sm; const cur = root.dataset.sm || ''; root.dataset.sm = cur === m ? '' : m; root.querySelectorAll('[data-sm]').forEach(x => x.classList.toggle('on', x.dataset.sm === root.dataset.sm)); $('np').scrollTop = 0; lyrIdx = -2; UI.lyrics(); return; }
+    const smb = e.target.closest('button[data-sm]'); if (smb) { const m = smb.dataset.sm; const cur = root.dataset.sm || ''; root.dataset.sm = cur === m ? '' : m; root.querySelectorAll('button[data-sm]').forEach(x => x.classList.toggle('on', x.dataset.sm === root.dataset.sm)); $('np').scrollTop = 0; lyrIdx = -2; UI.lyrics(); return; }
     const qp = e.target.closest('.qp'); if (qp) { const k = qp.closest('.tile').dataset.k; playSources([k], qp.closest('.tile').querySelector('.nm')?.textContent || ''); return; }
     const tile = e.target.closest('.tile');
     if (tile && tile.dataset.k) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); tile.classList.toggle('on', st.sel.has(k)); UI.tray(); return; }
