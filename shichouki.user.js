@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.0.0
+// @version      1.0.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -350,9 +350,9 @@ const CSS = `
 #shk .keys{margin-top:auto;font-size:11px;color:var(--sub);padding:10px;line-height:1.9}
 #shk .keys b{display:inline-block;min-width:20px;padding:0 5px;border-radius:4px;background:var(--card);color:var(--ink);font-weight:600;text-align:center;margin-right:4px}
 #shk .main{grid-row:1;grid-column:2;overflow:auto;padding:28px 36px 40px}
-#shk h1{font-size:30px;font-weight:800;margin:0 0 16px;display:flex;align-items:center;gap:14px}
+#shk h1{font-size:30px;font-weight:800;margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;white-space:nowrap}
 #shk h2{font-size:18px;font-weight:700;margin:26px 0 10px}
-#shk .pill{height:36px;padding:0 18px;border-radius:18px;background:var(--red);color:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+#shk .pill{height:36px;padding:0 18px;white-space:nowrap;border-radius:18px;background:var(--red);color:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
 #shk .pill:disabled{opacity:.35;cursor:default}
 #shk .pill.ghost{background:var(--card);color:var(--red)}
 #shk .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
