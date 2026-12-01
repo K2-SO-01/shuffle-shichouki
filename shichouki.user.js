@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.4.0
+// @version      1.4.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -846,14 +846,34 @@ const UI = {};
 
 /* ---------------- ページ本体に読み込ませる ----------------
    iPhone の Userscripts など、拡張機能の世界からは Apple Music の再生機能に触れないので、
-   ページ側に blob: のスクリプトとして差し込んで動かす（Apple Music のCSPで blob: は許可されている） */
+   ページ側に blob: のスクリプトとして差し込んで動かす（Apple Music のCSPで blob: は許可されている）。
+   うまく起動しなかったときは、画面右下に理由を小さく出す */
 (function inject() {
   if (window.top !== window) return;
-  if (document.documentElement.dataset.shk) return;
-  document.documentElement.dataset.shk = '1';
-  const code = '(' + shkMain.toString() + ')();';
-  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-  const sc = document.createElement('script');
-  sc.src = url; sc.onload = () => { URL.revokeObjectURL(url); sc.remove(); };
-  (document.head || document.documentElement).appendChild(sc);
+  const de = document.documentElement;
+  if (de.dataset.shk) return;
+  de.dataset.shk = 'loading';
+  const badge = document.createElement('div');
+  badge.style.cssText = 'position:fixed;right:10px;bottom:calc(160px + env(safe-area-inset-bottom));z-index:2147483646;background:#fa2d48;color:#fff;font:600 12px -apple-system,sans-serif;padding:6px 10px;border-radius:12px;box-shadow:0 4px 14px #0006';
+  badge.textContent = '試聴機: 起動中…';
+  const put = () => (document.body || de).appendChild(badge);
+  if (document.body) put(); else addEventListener('DOMContentLoaded', put);
+  const code = 'try{(' + shkMain.toString() + ')();document.documentElement.dataset.shk="ok"}catch(e){document.documentElement.dataset.shk="err:"+(e&&e.message)}';
+  let sc;
+  try {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    sc = document.createElement('script'); sc.src = url;
+    sc.onerror = () => { de.dataset.shk = 'blocked'; };
+    (document.head || de).appendChild(sc);
+  } catch (e) { de.dataset.shk = 'err:' + e.message; }
+  let n = 0;
+  const t = setInterval(() => {
+    n++;
+    const v = de.dataset.shk;
+    if (v === 'ok') { clearInterval(t); badge.remove(); return; }
+    if (v === 'blocked' || (v || '').startsWith('err:') || n > 20) {
+      clearInterval(t);
+      badge.textContent = '試聴機: 起動失敗（' + (v === 'blocked' ? '差し込みがブロックされた' : v === 'loading' ? '応答なし' : v) + '）';
+    }
+  }, 500);
 })();
