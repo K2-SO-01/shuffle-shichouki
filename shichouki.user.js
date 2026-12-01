@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.0.1
+// @version      1.1.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -201,7 +201,7 @@ async function addSongs(items) {
 /* ---------------- 再生エンジン ---------------- */
 const P = {
   pool: [], upcoming: [], infinite: false, played: new Set(),
-  cur: null, engine: null, seg: null, busy: false, full: false, back: [], label: '',
+  cur: null, engine: null, seg: null, busy: false, full: false, back: [], label: '', station: null,
 };
 const audio = new Audio();
 let fadeTimer = null;
@@ -241,6 +241,34 @@ async function playSong(s, opts) {
   } catch (e) { UI.toast('再生できなかった曲を飛ばした'); P.busy = false; return next(); }
   P.busy = false; UI.setPlaying(true); prepUpcoming();
 }
+/* ---- ステーション（Apple Music の「あなたのステーション」など）をサビだけで回す ---- */
+async function startStation(id, name) {
+  stopAll(); P.pool = []; P.upcoming = []; P.infinite = false; P.back = []; P.backCur = null; P.full = false;
+  P.station = id; P.label = name || 'ステーション'; P.engine = 'mk'; P.cur = null; P.busy = true;
+  UI.toast(`${P.label} を再生`);
+  try { setVol(0); await mk.setQueue({ station: id }); await mk.play(); }
+  catch (e) { P.station = null; P.busy = false; UI.toast('このステーションは再生できなかった'); return; }
+  P.busy = false; UI.setPlaying(true); onStationItem();
+}
+let stationTok = 0;
+async function onStationItem() {
+  if (!P.station) return;
+  const it = mk.nowPlayingItem; if (!it) return;
+  const id = String(it.attributes?.playParams?.catalogId || it.playParams?.catalogId || it.id);
+  if (P.cur && P.cur.id === id) return;
+  const tok = ++stationTok;
+  const s = { id, n: it.title, a: it.artistName, art: it.attributes?.artwork?.url || '', dur: (it.playbackDuration || 0) / 1000 };
+  P.busy = true; P.cur = s; setVol(0); UI.nowPlaying(s, null);
+  const c = st.mode === 'full' ? null : await chorusOf(s);
+  if (tok !== stationTok || !P.station) return;
+  try {
+    if (st.mode === 'full') s.seg = { start: 0, len: s.dur, how: 'full' };
+    else if (c) { s.seg = { start: c.start, len: c.len, how: c.how, sections: c.sections }; await mk.seekToTime(c.start); }
+    else { const g = Math.min(60, (s.dur || 200) * 0.3); s.seg = { start: g, len: 30, how: 'guess' }; await mk.seekToTime(g); }
+  } catch (e) {}
+  setVol(st.vol, 450); pushHist(s); UI.nowPlaying(s, s.seg); UI.setPlaying(true);
+  P.busy = false;
+}
 function pickOne() { return P.pool.length ? P.pool.splice(Math.floor(Math.random() * P.pool.length), 1)[0] : null; }
 function prepUpcoming() {
   while (P.upcoming.length < 6) { const s = pickOne(); if (!s) break; P.upcoming.push(s); }
@@ -255,6 +283,7 @@ async function refill() {
   refilling = false; UI.queue();
 }
 async function next() {
+  if (P.station) { P.busy = true; stationTok++; setVol(0, 250); setTimeout(() => { mk.skipToNextItem().catch(() => { P.busy = false; }); setTimeout(() => { P.busy = false; }, 8000); }, 260); return; }
   if (P.full) { mk.skipToNextItem().catch(() => {}); return; }
   if (P.busy) return;
   let s = P.upcoming.shift() || pickOne();
@@ -265,6 +294,7 @@ async function next() {
   await playSong(s, { fromBack: true });
 }
 async function prev() {
+  if (P.station) { replay(); return; }
   if (P.full) { mk.skipToPreviousItem().catch(() => {}); return; }
   const s = P.back.pop(); if (!s) { replay(); return; }
   if (P.backCur) P.upcoming.unshift(P.backCur);
@@ -273,7 +303,7 @@ async function prev() {
 function replay() { if (!P.cur?.seg) return; if (P.engine === 'mk') mk.seekToTime(P.cur.seg.start); else audio.currentTime = 0; }
 async function start(list, inf, label) {
   const m = new Map(); list.forEach(s => s && m.set(s.id, s));
-  stopAll(); P.pool = [...m.values()]; P.upcoming = []; P.played = new Set(); P.infinite = !!inf; P.back = []; P.backCur = null; P.label = label || '';
+  stopAll(); P.station = null; P.pool = [...m.values()]; P.upcoming = []; P.played = new Set(); P.infinite = !!inf; P.back = []; P.backCur = null; P.label = label || '';
   if (!P.pool.length && !inf) { UI.toast('流せる曲がない'); return; }
   if (st.mode === 'full') {
     P.full = true; P.engine = 'mk';
@@ -283,7 +313,7 @@ async function start(list, inf, label) {
   P.full = false; prepUpcoming(); next();
 }
 async function playOne(s) {
-  P.pool = []; P.upcoming = []; P.infinite = false; P.label = '';
+  P.station = null; P.pool = []; P.upcoming = []; P.infinite = false; P.label = '';
   if (st.mode === 'full') { P.full = true; P.engine = 'mk'; stopAll(); await mk.setQueue({ song: s.id, startPlaying: true }); setVol(st.vol); P.cur = s; UI.nowPlaying(s, null); UI.setPlaying(true); pushHist(s); return; }
   P.full = false; if (P.backCur) P.back.push(P.backCur); P.backCur = s; playSong(s, { fromBack: true }); UI.queue();
 }
@@ -362,6 +392,8 @@ const CSS = `
 #shk .tile.on::after{box-shadow:inset 0 0 0 3px #fff}
 #shk .tile .ck{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;background:#fff;color:#fa2d48;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
 #shk .tile.on .ck{display:flex}
+#shk .tile .sh{position:absolute;inset:0;background:linear-gradient(transparent 35%,#000c)}#shk .tile .nm{position:relative}
+#shk .tile.stn .ck{display:flex;background:#fa2d48;font-size:0}#shk .tile.stn .ck::before{content:'▶';font-size:10px;color:#fff}
 #shk table{width:100%;border-collapse:collapse}
 #shk tr.r{height:56px;border-bottom:1px solid var(--line)}
 #shk tr.r:hover{background:var(--hover)}
@@ -454,6 +486,21 @@ const UI = {};
   document.body.append(root);
   const $ = id => root.querySelector('#shk-' + id);
   let view = 'find', searchRes = [], lastQ = '', searchOff = 0;
+  let recs = { stations: [], playlists: [] };
+  UI.loadRecs = async () => {
+    try {
+      const j = await api('/v1/me/recommendations?limit=30').then(r => r.json());
+      const items = (j.data || []).flatMap(x => x.relationships?.contents?.data || []);
+      const seen = new Set();
+      recs.stations = items.filter(y => y.type === 'stations' && !seen.has(y.id) && seen.add(y.id)).map(y => ({ id: y.id, n: y.attributes?.name || 'ステーション', art: y.attributes?.artwork?.url || '' }));
+      recs.stations.sort((a, b) => (/^ra\.u-/.test(b.id) ? 1 : 0) - (/^ra\.u-/.test(a.id) ? 1 : 0));
+      recs.playlists = items.filter(y => y.type === 'playlists' && /^pl\.(pm-|[0-9a-f]{32})/.test(y.id) && !seen.has(y.id) && seen.add(y.id)).slice(0, 12).map(y => ({ id: y.id, n: y.attributes?.name || 'プレイリスト', art: y.attributes?.artwork?.url || '' }));
+      if (view === 'find') { const y = $('main').scrollTop; render(); $('main').scrollTop = y; }
+    } catch (e) {}
+  };
+  const artTile = (o, cls, extra) => `<button class="tile ${cls}" ${extra} style="background:#333 url('${esc(art(o, 400))}') center/cover"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">✓</span></button>`;
+  const recsHTML = () => (recs.stations.length ? `<h2>あなたのステーション</h2><div class="grid">${recs.stations.map(o => artTile(o, 'stn', `data-stn="${esc(o.id)}" data-n="${esc(o.n)}"`)).join('')}</div>` : '') +
+    (recs.playlists.length ? `<h2>あなたにおすすめ</h2><div class="grid">${recs.playlists.map(o => artTile(o, st.sel.has('pl|' + o.id) ? 'on' : '', `data-k="${esc('pl|' + o.id)}"`)).join('')}</div>` : '');
 
   UI.toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(UI.toast.t); UI.toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   UI.setPlaying = v => { $('pp').innerHTML = v ? ICON.pause : ICON.play; };
@@ -477,7 +524,7 @@ const UI = {};
     UI.counts();
     if (view === 'find') {
       m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>⤮ シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}</h1>` +
-        SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
+        recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
       m.innerHTML = `<h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? '<button class="pill" id="shk-ss">⤮ シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>' : ''}</h1>` + rowsHTML(searchRes, 'search');
     } else if (view === 'added') {
@@ -505,6 +552,7 @@ const UI = {};
   $('q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { doSearch(false); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
   root.addEventListener('click', async e => {
     const nav = e.target.closest('.nav'); if (nav) { view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
+    const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
     const tile = e.target.closest('.tile');
     if (tile) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); const y = $('main').scrollTop; render(); $('main').scrollTop = y; return; }
     const b = e.target.closest('button');
@@ -529,6 +577,7 @@ const UI = {};
         const songs = (j.data || []).map(conv); const r = await addSongs(songs);
         UI.toast(r === 'fail' ? '取り込めなかった' : r === 'already' ? '全部もう入ってた' : `${songs.length}曲を取り込んだ`); $('imp').value = ''; render(); break;
       }
+      case 'shk-sst': if (P.cur) startStation('ra.' + P.cur.id, `「${P.cur.n}」のステーション`); break;
       case 'shk-pp': toggle(); break;
       case 'shk-next': next(); break;
       case 'shk-prev': prev(); break;
@@ -549,20 +598,23 @@ const UI = {};
     const np = $('np');
     const dur = s.dur || mk?.currentPlaybackDuration || 0;
     let tag = '', map = '';
-    if (P.full) tag = '<span class="tag pv">フル再生</span>';
+    if (P.full && !P.station) tag = '<span class="tag pv">フル再生</span>';
     else if (!seg) tag = '<span class="tag pv">サビを探してる…</span>';
     else if (seg.how === 'preview') tag = '<span class="tag pv">歌詞データなし・試聴音源</span>';
+    else if (seg.how === 'guess') tag = `<span class="tag pv">歌詞データなし・${fmt(seg.start)}から</span>`;
+    else if (seg.how === 'full') tag = '<span class="tag pv">フル再生</span>';
     else {
       const len = segLen(s);
       tag = `<span class="tag">サビ ${fmt(seg.start)} 〜 ${fmt(seg.start + len)}</span>`;
       if (dur) map = `<div class="map" id="shk-map">${(seg.sections || []).filter(x => x.ch).map(x => `<i style="left:${x.b / dur * 100}%;width:${(x.e - x.b) / dur * 100}%"></i>`).join('')}<i class="sel" style="left:${seg.start / dur * 100}%;width:${len / dur * 100}%"></i><b id="shk-ph" style="left:${seg.start / dur * 100}%"></b></div><div class="maplab"><span>0:00</span><span>サビの位置</span><span>${fmt(dur)}</span></div>`;
     }
-    np.innerHTML = `<div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><div class="a">${esc(s.a)}</div>${tag}${map}<h3>次に再生</h3><div id="shk-qu"></div>`;
+    np.innerHTML = `<div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><div class="a">${esc(s.a)}</div>${tag}${map}<button class="pill ghost" id="shk-sst" style="margin-top:14px;align-self:flex-start">この曲からステーション</button><h3>次に再生</h3><div id="shk-qu"></div>`;
     UI.queue(); UI.refreshList('hist');
     if (view === 'search' || view === 'added') root.querySelectorAll('tr.r').forEach(tr => { const x = listOf(tr.dataset.k)[+tr.dataset.i]; tr.classList.toggle('cur', x?.id === s.id); });
   };
   UI.queue = () => {
     const el = root.querySelector('#shk-qu'); if (!el) return;
+    if (P.station) { el.innerHTML = `<div class="empty" style="padding:10px 0">${esc(P.label)}<br>次の曲は Apple Music が選ぶ</div>`; return; }
     if (P.full) { el.innerHTML = '<div class="empty" style="padding:10px 0">Apple Music のキューで再生中</div>'; return; }
     el.innerHTML = P.upcoming.length ? P.upcoming.slice(0, 6).map((s, i) => { const c = st.chorus[s.id]; const w = c === undefined ? '…' : c ? fmt(c.start) + '〜' : '試聴'; return `<div class="q" data-i="${i}"><img src="${esc(art(s, 80))}" alt=""><div class="m"><div>${esc(s.n)}</div><div>${esc(s.a)}</div></div><span class="w">${w}</span></div>`; }).join('') + (P.infinite ? '<div class="empty" style="padding:8px 0;font-size:12px">∞ 全楽曲からどんどん追加</div>' : P.pool.length ? `<div class="empty" style="padding:8px 0;font-size:12px">ほか ${P.pool.length} 曲</div>` : '') : '<div class="empty" style="padding:10px 0">なし</div>';
   };
@@ -608,11 +660,12 @@ const UI = {};
   }
   if (!mk) return;
   mk.addEventListener('nowPlayingItemDidChange', () => {
+    if (P.station) { onStationItem(); return; }
     if (!P.full) return; const it = mk.nowPlayingItem; if (!it) return;
     const s = { id: it.id, n: it.title, a: it.artistName, art: it.attributes?.artwork?.url || it.artworkURL || '', dur: (it.playbackDuration || 0) / 1000 };
     P.cur = s; UI.nowPlaying(s, null); pushHist(s);
   });
   for (let i = 0; i < 60 && !mk.isAuthorized; i++) await sleep(1000);
-  if (mk.isAuthorized) ensurePlaylist().then(() => UI.refreshList());
+  if (mk.isAuthorized) { ensurePlaylist().then(() => UI.refreshList()); UI.loadRecs(); }
 })();
 })();
