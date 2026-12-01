@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.0.3
+// @version      2.1.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -583,7 +583,10 @@ const CSS = `
 #shk .lyr .l0,#shk .lyr .l2{color:var(--sub);font-size:14px;font-weight:700;filter:blur(.6px);opacity:.55}
 #shk .lyr .l1{font-size:22px;font-weight:800;margin:6px 0;white-space:normal;line-height:1.3;letter-spacing:-.3px;animation:shkLy .35s ease}
 @keyframes shkLy{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-#shk .sheetx,#shk .sheetbg{display:none}
+#shk .sheetx,#shk .sheetbg,#shk .hdr,#shk .smodes,#shk .lyr .la,#shk .lyr .lb{display:none}
+#shk .tl{display:flex;align-items:flex-end;gap:10px}#shk .tl .tt{flex:1;min-width:0}
+#shk .lk2{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--sub);background:var(--card);flex:none;margin-bottom:2px}
+#shk .lk2 svg{width:20px;height:20px}#shk .lk2.on{color:var(--red);animation:shkPop .35s ease}
 #shk .qp{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:#ffffffeb;color:#141416;display:grid;place-items:center;opacity:0;transform:scale(.85);transition:.15s;box-shadow:0 4px 12px #0005}
 #shk .qp svg{width:15px;height:15px;margin-left:2px}
 #shk .tile:hover .qp{opacity:1;transform:none}#shk .qp:hover{transform:scale(1.08)!important}
@@ -728,6 +731,33 @@ const CSS = `
  #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
  #shk.sheet .seg{background:#ffffff26}#shk.sheet .seg button{color:#ffffffb0;padding:0 11px}#shk.sheet .seg button.on{background:#ffffff40;color:#fff;box-shadow:none}
  #shk.sheet .mtabs,#shk.sheet .tmchip{display:none}
+ #shk.sheet .np{bottom:calc(232px + env(safe-area-inset-bottom))}
+ #shk.sheet .bar{height:calc(232px + env(safe-area-inset-bottom))}
+ #shk.sheet .smodes{display:flex;justify-content:space-around;order:3}
+ #shk.sheet .smodes button{width:46px;height:36px;border-radius:10px;color:#ffffffa0;display:grid;place-items:center;transition:all .15s}
+ #shk.sheet .smodes button svg{width:22px;height:22px}
+ #shk.sheet .smodes button.on{background:#ffffff33;color:#fff}
+ #shk.sheet .rt{order:2}#shk.sheet .ctr{order:1}
+ #shk.sheet .lk2{background:#ffffff26;color:#fff}#shk.sheet .lk2.on{color:#fff;background:var(--red)}
+ #shk.sheet .np .big{touch-action:none;will-change:transform}
+ /* アート表示（初期）: スクロールなしで1画面に収める */
+ #shk.sheet:not([data-sm="lyr"]):not([data-sm="q"]) .np{overflow:hidden;justify-content:center}
+ #shk.sheet:not([data-sm="lyr"]):not([data-sm="q"]) .np :is(.map,.maplab,.dig,.lyr,h3,#shk-qu){display:none}
+ #shk.sheet:not([data-sm="lyr"]):not([data-sm="q"]) .np .big{width:min(100%,calc(100vh - 470px),400px)}
+ #shk.sheet:not([data-sm="lyr"]):not([data-sm="q"]) .sheetx{position:absolute;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+ /* 歌詞・深掘り表示: 上に小さいジャケットの見出し */
+ #shk.sheet[data-sm] .np .hdr{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+ #shk.sheet[data-sm=""] .np .hdr{display:none}
+ #shk.sheet .hdr img{width:58px;height:58px;border-radius:8px;box-shadow:0 6px 16px #0006}
+ #shk.sheet .hdr .m{flex:1;min-width:0}#shk.sheet .hdr .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:16px}#shk.sheet .hdr .m div+div{font-weight:400;color:#ffffffa6;font-size:14px}
+ #shk.sheet[data-sm="lyr"] .np :is(.big,.tl,.tag,.map,.maplab,.dig,h3,#shk-qu){display:none}
+ #shk.sheet[data-sm="lyr"] .np{overflow:hidden}
+ #shk.sheet[data-sm="lyr"] .lyr{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;margin:0}
+ #shk.sheet[data-sm="lyr"] .lyr div{white-space:normal;line-height:1.25}
+ #shk.sheet[data-sm="lyr"] .lyr .la,#shk.sheet[data-sm="lyr"] .lyr .lb{display:block}
+ #shk.sheet[data-sm="lyr"] .lyr :is(.la,.l0,.l2,.lb){font-size:24px;font-weight:800;color:#ffffff55;filter:blur(1px)}
+ #shk.sheet[data-sm="lyr"] .lyr .l1{font-size:31px;color:#fff;filter:none;margin:0}
+ #shk.sheet[data-sm="q"] .np :is(.big,.tl,.lyr){display:none}
  #shk.sheet .np,#shk.sheet .bar,#shk.sheet .sheetbg{transform:translateY(var(--drag,0px))}
  #shk.sheet .np{overscroll-behavior:contain}
  #shk.sheet .sheetx,#shk.sheet .np .big,#shk.sheet .sheetbg,#shk.sheet .bar{touch-action:none}
@@ -752,6 +782,8 @@ const ICON = {
   x: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M6.3 6.3a1 1 0 011.4 0L12 10.6l4.3-4.3a1 1 0 111.4 1.4L13.4 12l4.3 4.3a1 1 0 01-1.4 1.4L12 13.4l-4.3 4.3a1 1 0 01-1.4-1.4l4.3-4.3-4.3-4.3a1 1 0 010-1.4z"/></svg>',
   down: '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M4.3 9.3a1 1 0 011.4-.1L12 14.2l6.3-5a1 1 0 011.2 1.6l-7 5.5a1 1 0 01-1.2 0l-7-5.5a1 1 0 01-.1-1.5z"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24"><path d="M20.3 5.3a1 1 0 010 1.4l-10.5 10.5a1 1 0 01-1.4 0L3.7 12.5a1 1 0 011.4-1.4l4 4 9.8-9.8a1 1 0 011.4 0z"/></svg>',
+  lyrics: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 3h14a3 3 0 013 3v9a3 3 0 01-3 3h-6.6l-4.2 3.4c-.7.5-1.7.1-1.7-.8V18H5a3 3 0 01-3-3V6a3 3 0 013-3zm2.5 5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm9 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm-4.5 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>',
+  queue: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 5.5A1.5 1.5 0 014.5 4h15a1.5 1.5 0 010 3h-15A1.5 1.5 0 013 5.5zm0 6A1.5 1.5 0 014.5 10h9a1.5 1.5 0 010 3h-9A1.5 1.5 0 013 11.5zM4.5 16h9a1.5 1.5 0 010 3h-9a1.5 1.5 0 010-3zM17 15.4v-4.8c0-.8.9-1.2 1.5-.8l3.6 2.4c.6.4.6 1.2 0 1.6l-3.6 2.4c-.6.4-1.5 0-1.5-.8z"/></svg>',
   sparkle: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.5 10.5l6.3-2.2zM19 15l1 2.6 2.6 1-2.6 1L19 22l-1-2.4-2.6-1 2.6-1z"/></svg>',
   play: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M7 4.5v15c0 .8.9 1.3 1.6.9l12.2-7.5c.6-.4.6-1.3 0-1.7L8.6 3.6C7.9 3.2 7 3.7 7 4.5z"/></svg>',
   pause: '<svg width="20" height="20" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
@@ -784,7 +816,7 @@ const UI = {};
       <div class="btns"><button id="shk-prev" title="前の曲 (←)">${ICON.prev}</button><button class="pp" id="shk-pp" title="再生/停止 (Space)">${ICON.play}</button><button id="shk-next" title="次 (→)">${ICON.next}</button></div>
       <div class="prog"><span id="shk-c">0:00</span><div class="track" id="shk-track"><i id="shk-pg"></i></div><span id="shk-d">0:00</span></div>
     </div>
-    <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">${ICON.x}</button></div>
+    <div class="smodes"><button data-sm="lyr" title="歌詞">${ICON.lyrics}</button><button data-sm="q" title="深掘り・次に再生">${ICON.queue}</button></div><div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">${ICON.x}</button></div>
   </footer>
   <button class="tmchip" id="shk-tm" hidden></button>
   <div class="tray" id="shk-tray" hidden><div class="tn" id="shk-trayn"></div><button class="frs" id="shk-fresh" title="初めての曲だけ (F)"></button><button class="pill ghost" id="shk-clr2">解除</button><button class="pill" id="shk-go2">${ICON.shuffle}シャッフル</button></div>
@@ -805,21 +837,33 @@ const UI = {};
     sw = null;
     if (!root.classList.contains('sheet') || !e.target.closest('.np,.sheetbg,.bar') || e.target.closest('.seg,.track,input')) return;
     if ($('np').scrollTop > 0 && e.target.closest('.np')) return;
-    sw = { y: e.touches[0].clientY, t: performance.now(), dy: 0, on: false };
+    sw = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), dy: 0, dx: 0, on: false, h: false, art: !!e.target.closest('.np .big') };
   }, { passive: true });
   root.addEventListener('touchmove', e => {
     if (!sw) return;
-    const dy = e.touches[0].clientY - sw.y;
-    if (!sw.on) {
-      if (dy > 0) sw.on = true;              // 下向きに動き始めた瞬間に、スクロールより先に奪う
-      else { sw = null; return; }            // 上向きなら普通にスクロールさせる
+    const dy = e.touches[0].clientY - sw.y, dx = e.touches[0].clientX - sw.x;
+    if (!sw.on && !sw.h) {
+      if (sw.art && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) sw.h = true;   // ジャケットを横に払う → 曲送り
+      else if (dy > 0) sw.on = true;              // 下向きに動き始めた瞬間に、スクロールより先に奪う
+      else if (dy < 0) { sw = null; return; }     // 上向きなら普通にスクロールさせる
+      else return;
     }
     if (e.cancelable) e.preventDefault();
+    if (sw.h) { sw.dx = dx; const b = $('np').querySelector('.big'); if (b) { b.style.transition = 'none'; b.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; b.style.opacity = String(1 - Math.min(.5, Math.abs(dx) / 500)); } return; }
     sw.dy = Math.max(0, dy); root.classList.remove('anim'); setDrag(sw.dy, false);
   }, { passive: false });
   root.addEventListener('touchend', () => {
     if (!sw) return;
-    const { dy, t, on } = sw; sw = null; if (!on) return;
+    const { dy, dx, t, on, h } = sw; sw = null;
+    if (h) {
+      const b = $('np').querySelector('.big'), v = Math.abs(dx) / Math.max(1, performance.now() - t);
+      if (Math.abs(dx) > 90 || (Math.abs(dx) > 30 && v > 0.45)) {
+        if (b) { b.style.transition = 'transform .2s ease, opacity .2s'; b.style.transform = `translateX(${dx < 0 ? -420 : 420}px) rotate(${dx < 0 ? -8 : 8}deg)`; b.style.opacity = '0'; }
+        setTimeout(() => dx < 0 ? next(true) : prev(), 120);
+      } else if (b) { b.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s'; b.style.transform = ''; b.style.opacity = ''; }
+      return;
+    }
+    if (!on) return;
     const v = dy / Math.max(1, performance.now() - t);           // px/ms
     if (dy > 140 || (dy > 30 && v > 0.45)) UI.closeSheet();
     else { root.classList.add('anim'); setDrag(0, true); setTimeout(() => root.classList.remove('anim'), 260); }
@@ -870,7 +914,7 @@ const UI = {};
 
   UI.toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(UI.toast.t); UI.toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   UI.setPlaying = v => { $('pp').innerHTML = v ? ICON.pause : ICON.play; root.classList.toggle('paused', !v); };
-  UI.likeState = () => { const on = !!(P.cur && st.added[P.cur.id]); $('lk').innerHTML = on ? ICON.heartF : ICON.heart; $('lk').classList.toggle('on', on); };
+  UI.likeState = () => { const on = !!(P.cur && st.added[P.cur.id]); $('lk').innerHTML = on ? ICON.heartF : ICON.heart; $('lk').classList.toggle('on', on); root.querySelectorAll('.lk2').forEach(b => { b.innerHTML = on ? ICON.heartF : ICON.heart; b.classList.toggle('on', on); }); };
   UI.counts = () => { $('ca').textContent = Object.keys(st.added).length || ''; $('ch').textContent = st.hist.length || ''; const ar = new Set(Object.keys(st.added).map(id => st.sart[id]?.[0]).filter(Boolean)); $('cr').textContent = ar.size || ''; };
 
   function drawSeg() { $('seg').innerHTML = MODES.map(([v, l], i) => `<button data-m="${v}" class="${String(v) === String(st.mode) ? 'on' : ''}" title="${i + 1}">${l}</button>`).join(''); }
@@ -984,9 +1028,11 @@ const UI = {};
   }
   $('q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { doSearch(false); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
   root.addEventListener('click', async e => {
-    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { if (P.cur) root.classList.add('sheet'); else UI.toast('まだ何も流れてない'); return; }
+    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { if (P.cur) { root.classList.add('sheet'); root.dataset.sm = ''; root.querySelectorAll('[data-sm]').forEach(x => x.classList.remove('on')); } else UI.toast('まだ何も流れてない'); return; }
     const nav = e.target.closest('.nav'); if (nav) { root.classList.remove('sheet'); view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
     const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
+    if (e.target.closest('[data-like]')) { like(); return; }
+    const smb = e.target.closest('[data-sm]'); if (smb) { const m = smb.dataset.sm; const cur = root.dataset.sm || ''; root.dataset.sm = cur === m ? '' : m; root.querySelectorAll('[data-sm]').forEach(x => x.classList.toggle('on', x.dataset.sm === root.dataset.sm)); $('np').scrollTop = 0; lyrIdx = -2; UI.lyrics(); return; }
     const qp = e.target.closest('.qp'); if (qp) { const k = qp.closest('.tile').dataset.k; playSources([k], qp.closest('.tile').querySelector('.nm')?.textContent || ''); return; }
     const tile = e.target.closest('.tile');
     if (tile && tile.dataset.k) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); tile.classList.toggle('on', st.sel.has(k)); UI.tray(); return; }
@@ -1059,7 +1105,7 @@ const UI = {};
       tag = `<span class="tag">サビ ${fmt(seg.start)} 〜 ${fmt(seg.start + len)}</span>`;
       if (dur) map = `<div class="map" id="shk-map">${(seg.sections || []).filter(x => x.ch).map(x => `<i style="left:${x.b / dur * 100}%;width:${(x.e - x.b) / dur * 100}%"></i>`).join('')}<i class="sel" style="left:${seg.start / dur * 100}%;width:${len / dur * 100}%"></i><b id="shk-ph" style="left:${seg.start / dur * 100}%"></b></div><div class="maplab"><span>0:00</span><span>サビの位置</span><span>${fmt(dur)}</span></div>`;
     }
-    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">${ICON.down}</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><div class="lyr" id="shk-lyr"></div><h3>次に再生</h3><div id="shk-qu"></div>`;
+    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">${ICON.down}</button><div class="hdr"><img src="${esc(art(s, 120))}" alt=""><div class="m"><div>${esc(s.n)}</div><div>${esc(s.a)}</div></div><button class="lk2 ${st.added[s.id] ? 'on' : ''}" data-like="1">${st.added[s.id] ? ICON.heartF : ICON.heart}</button></div><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="tl"><div class="tt"><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button></div><button class="lk2 ${st.added[s.id] ? 'on' : ''}" data-like="1" title="プレイリストに追加">${st.added[s.id] ? ICON.heartF : ICON.heart}</button></div>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><div class="lyr" id="shk-lyr"></div><h3>次に再生</h3><div id="shk-qu"></div>`;
     lyrIdx = -2; UI.lyrics();
     if (seg && seg.how !== 'preview' && !lyrMem[s.id]) fetchLyrics(s.id).then(() => { if (P.cur === s) { lyrIdx = -2; UI.lyrics(); } });
     UI.queue(); UI.refreshList('hist');
@@ -1079,7 +1125,7 @@ const UI = {};
     let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].b <= abs + 0.15) i = k; else break; }
     if (i === lyrIdx) return; lyrIdx = i;
     const line = k => (k >= 0 && k < L.length) ? esc(L[k].x) : '';
-    el.innerHTML = `<div class="l0">${line(i - 1)}</div><div class="l1">${i >= 0 ? line(i) : '♪'}</div><div class="l2">${line(i + 1)}</div>`;
+    el.innerHTML = `<div class="la">${line(i - 2)}</div><div class="l0">${line(i - 1)}</div><div class="l1">${i >= 0 ? line(i) : '♪'}</div><div class="l2">${line(i + 1)}</div><div class="lb">${line(i + 2)}</div>`;
   };
   UI.progress = p => {
     UI.lyrics(p.abs);
