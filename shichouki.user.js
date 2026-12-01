@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.0.2
+// @version      2.0.3
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -729,6 +729,9 @@ const CSS = `
  #shk.sheet .seg{background:#ffffff26}#shk.sheet .seg button{color:#ffffffb0;padding:0 11px}#shk.sheet .seg button.on{background:#ffffff40;color:#fff;box-shadow:none}
  #shk.sheet .mtabs,#shk.sheet .tmchip{display:none}
  #shk.sheet .np,#shk.sheet .bar,#shk.sheet .sheetbg{transform:translateY(var(--drag,0px))}
+ #shk.sheet .np{overscroll-behavior:contain}
+ #shk.sheet .sheetx,#shk.sheet .np .big,#shk.sheet .sheetbg,#shk.sheet .bar{touch-action:none}
+ #shk{overscroll-behavior:contain}
  #shk.sheet.dragging .np,#shk.sheet.dragging .bar,#shk.sheet.dragging .sheetbg{animation:none}
  #shk.sheet.anim .np,#shk.sheet.anim .bar,#shk.sheet.anim .sheetbg{transition:transform .26s cubic-bezier(.2,.8,.2,1);animation:none}
  #shk.sheet.dragging .sheetbg,#shk.sheet.anim .sheetbg{border-radius:22px 22px 0 0}
@@ -807,9 +810,11 @@ const UI = {};
   root.addEventListener('touchmove', e => {
     if (!sw) return;
     const dy = e.touches[0].clientY - sw.y;
-    if (!sw.on && dy > 8) sw.on = true;
-    if (!sw.on) return;
-    e.preventDefault();
+    if (!sw.on) {
+      if (dy > 0) sw.on = true;              // 下向きに動き始めた瞬間に、スクロールより先に奪う
+      else { sw = null; return; }            // 上向きなら普通にスクロールさせる
+    }
+    if (e.cancelable) e.preventDefault();
     sw.dy = Math.max(0, dy); root.classList.remove('anim'); setDrag(sw.dy, false);
   }, { passive: false });
   root.addEventListener('touchend', () => {
@@ -1085,8 +1090,10 @@ const UI = {};
   };
 
   // ---- 開閉・キー ----
-  function show() { root.hidden = false; open.hidden = true; render(); }
-  function hide() { root.hidden = true; open.hidden = false; }
+  // 試聴機を開いている間は、裏のApple Musicのページがスクロールしないように固定する
+  const lockBg = on => { for (const el of [document.documentElement, document.body]) { el.style.overflow = on ? 'hidden' : ''; el.style.overscrollBehavior = on ? 'none' : ''; } };
+  function show() { root.hidden = false; open.hidden = true; lockBg(true); render(); }
+  function hide() { root.hidden = true; open.hidden = false; lockBg(false); }
   open.onclick = show;
   document.addEventListener('keydown', e => {
     if (root.hidden) return;
