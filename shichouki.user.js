@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.4.1
+// @version      1.4.2
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -824,6 +824,23 @@ const UI = {};
   }, true);
   UI.show = show; UI.isOpen = () => !root.hidden;
   render();
+})();
+
+/* ---------------- アプリ版に飛ばさない ----------------
+   「ミュージックで開く」系のボタンやアプリ用リンクを押しても、ウェブ版にとどまる */
+(function stayOnWeb() {
+  document.querySelectorAll('meta[name="apple-itunes-app"]').forEach(m => m.remove());
+  const appLink = /^(music|musics|itms|itmss|itms-apps|itms-appss):/i;
+  window.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('a[href], button, [role="button"]');
+    if (!el || el.closest('#shk')) return;
+    const href = el.getAttribute('href') || '';
+    const label = (el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '');
+    if (appLink.test(href) || /で開く|Open in Music|アプリで開く/i.test(label)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      UI.toast && UI.toast('アプリには飛ばずにウェブ版のまま使うよ');
+    }
+  }, true);
 })();
 
 /* ---------------- 起動 ---------------- */
