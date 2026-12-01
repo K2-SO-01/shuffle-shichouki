@@ -127,8 +127,7 @@ h3{font-size:22px;font-weight:700;margin:26px 0 10px}
 <main class="wrap">
  <section class="view on" id="v-genre">
   <div class="lt">見つける</div>
-  <p class="sub" id="gsub">ジャンルをタップして選ぶ（いくつでも）</p>
-  <div class="pills"><button class="pill" id="go" disabled><svg><use href="#i-shuffle"/></svg><span>シャッフル</span></button><button class="pill" id="clr" style="flex:.5;color:var(--sub)">選択解除</button></div>
+  <div class="pills"><button class="pill" id="go" disabled><svg><use href="#i-shuffle"/></svg><span>シャッフル</span></button></div>
   <div id="srcs"></div>
  </section>
 
@@ -136,15 +135,13 @@ h3{font-size:22px;font-weight:700;margin:26px 0 10px}
   <div class="lt">検索</div>
   <form class="sbox" id="sf"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="アーティスト、曲名" enterkeyhint="search" autocomplete="off"></form>
   <div class="tool" id="sbar" hidden><button id="sshuf">この結果でシャッフル</button></div>
-  <div id="sres"><div class="empty">Apple Musicの全楽曲から探せる</div></div>
+  <div id="sres"></div>
  </section>
 
  <section class="view" id="v-like">
   <div class="lt">お気に入り</div>
-  <p class="sub" id="lsub"></p>
-  <div class="pills"><button class="pill" id="lshuf"><svg><use href="#i-shuffle"/></svg><span>シャッフル</span></button><button class="pill" id="lcopy" style="font-size:15px">PC用コードをコピー</button></div>
+  <div class="pills"><button class="pill" id="lshuf"><svg><use href="#i-shuffle"/></svg><span>シャッフル</span></button><button class="pill" id="lcopy">PCに送る</button></div>
   <div class="list" id="llist"></div>
-  <p class="note">♪ を押すとApple Musicで開く。そこからプレイリストに追加できる。<br>まとめて入れるなら「PC用コードをコピー」して、PCの試聴機の「スマホから取り込む」に貼る。</p>
  </section>
 </main>
 
@@ -175,14 +172,13 @@ h3{font-size:22px;font-weight:700;margin:26px 0 10px}
   <button class="sm" id="fNext" aria-label="次へ"><svg viewBox="0 0 32 24" style="width:52px"><use href="#i-next"/></svg></button>
  </div>
  <div class="seg" id="seg"></div>
- <div class="flab" id="fSrc"></div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
 {
 const SRC=[
- {cat:'全曲',items:[['完全ランダム（無限）','rnd','','#fa2d48','#a01b6b']]},
+ {cat:'全曲',items:[['完全ランダム','rnd','','#fa2d48','#a01b6b']]},
  {cat:'ランキング',items:[['日本 トップ100','pl','jp100','#e0335a','#7a1fa2'],['グローバル トップ100','pl','gl100','#2b6cdf','#5b2bd6'],['バイラル J-Pop','pl','viralj','#16b59b','#1569c7'],['バイラル 世界','pl','viral','#f29f1b','#e03a2f'],['iTunes 総合','rss','','#5856d6','#2c2a8a']]},
  {cat:'カラオケ',items:[['カラオケヒット','pl','karaoke','#ff6b3d','#d6266b'],['盛り上がるカラオケ','pl','moriage','#ffb627','#ff5e3a'],['カラオケベスト100','pl','kara100','#c2185b','#6a1b9a'],['ボカロ カラオケ','pl','vocakara','#00b8d4','#3949ab']]},
  {cat:'ジャンル',items:[['J-Pop','rss','27','#ff4f79','#b3205a'],['洋楽ポップ','rss','14','#ff8a3d','#e5463b'],['ヒップホップ','rss','18','#3a3a3c','#111'],['R&B','rss','15','#7b4ae2','#3d1f8f'],['ロック','rss','21','#c62828','#4a0d0d'],['オルタナ','rss','20','#607d8b','#263238'],['アニメ','rss','29','#29b6f6','#5c6bc0'],['K-Pop','rss','51','#ec407a','#ab47bc'],['エレクトロ','rss','7','#00c6ae','#0061a8'],['ダンス','rss','17','#ff3d9a','#6a2cff'],['歌謡曲','rss','30','#d4a373','#8c5a2b'],['演歌','rss','28','#8d6e63','#3e2723'],['ジャズ','rss','11','#3f51b5','#1a1f4d'],['クラシック','rss','5','#a1887f','#5d4037'],['サントラ','rss','16','#455a64','#1c2a30'],['メタル','rss','1153','#424242','#000'],['レゲエ','rss','24','#43a047','#f9a825']]},
@@ -211,9 +207,8 @@ async function load(t,id){
  return[]}
 // genre tiles
 $('srcs').innerHTML=SRC.map(s=>`<h3>${esc(s.cat)}</h3><div class="grid">${s.items.map(([n,t,id,c1,c2])=>`<button class="tile${sel.has(t+'|'+id)?' on':''}" data-k="${esc(t+'|'+id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
-function updGo(){$('go').disabled=!sel.size;$('gsub').textContent=sel.size?`${sel.size}個選択中 — シャッフルで再生`:'ジャンルをタップして選ぶ（いくつでも）'}
+function updGo(){$('go').disabled=!sel.size}
 $('srcs').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const k=b.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on');LS.set('sel',[...sel]);updGo()};
-$('clr').onclick=()=>{sel.clear();LS.set('sel',[]);document.querySelectorAll('.tile.on').forEach(t=>t.classList.remove('on'));updGo()};
 updGo();
 $('go').onclick=async()=>{const g=$('go');g.disabled=true;g.querySelector('span').textContent='集め中…';let all=[];
  for(const k of sel){const[t,id]=k.split('|');try{all=all.concat(await load(t,id))}catch(e){toast('読み込めなかったジャンルがある')}}
@@ -222,11 +217,11 @@ $('go').onclick=async()=>{const g=$('go');g.disabled=true;g.querySelector('span'
  start(all,sel.has('rnd|'),names.length>2?names.slice(0,2).join('・')+` ほか${names.length-2}`:names.join('・'))};
 // seconds
 const SEG=[[10,'10秒'],[15,'15秒'],[30,'30秒']];
-function drawSeg(){$('seg').innerHTML=SEG.map(([v,l])=>`<button data-s="${v}" class="${v===secs?'on':''}">サビ ${l}</button>`).join('')}
+function drawSeg(){$('seg').innerHTML=SEG.map(([v,l])=>`<button data-s="${v}" class="${v===secs?'on':''}">${l}</button>`).join('')}
 $('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;secs=Number(b.dataset.s);LS.set('secs',secs);drawSeg()};drawSeg();
 // playback
 function start(list,inf,label){const m=new Map();list.forEach(s=>s.p&&!m.has(s.id)&&m.set(s.id,s));pool=[...m.values()];infinite=!!inf;played=new Set();srcLabel=label||'';upcoming=null;try{actx().resume()}catch(e){}
- if(!pool.length){toast('流せる曲が見つからなかった');return}toast(infinite?'全楽曲から無限シャッフル':`${pool.length}曲をシャッフル`);next()}
+ if(!pool.length){toast('流せる曲が見つからなかった');return}next()}
 async function refill(){if(!infinite||refilling)return;refilling=true;try{const b=await randomBatch();const have=new Set(pool.map(s=>s.id));b.forEach(s=>{if(s.p&&!played.has(s.id)&&!have.has(s.id)){pool.push(s);have.add(s.id)}})}catch(e){}refilling=false}
 // サビ推定: 30秒の試聴音源を解析して、いちばん音圧が高い区間（サビっぽい所）から再生する
 const actx=()=>analyze.ctx||(analyze.ctx=new (window.AudioContext||window.webkitAudioContext)());
@@ -252,7 +247,7 @@ let startAt=0;
 function playSrc(src,st){startAt=st||0;audio.src=src+(startAt?'#t='+startAt.toFixed(1):'');audio.onloadedmetadata=()=>{if(Math.abs(audio.currentTime-startAt)>.5)audio.currentTime=startAt};audio.play().then(()=>setPlay(true)).catch(()=>{setPlay(false)})}
 function playOne(s){pool=[];upcoming=null;infinite=false;srcLabel='試聴';show(s);playAnalyzed(s)}
 const remain=()=>infinite?'∞':pool.length;
-function show(s){cur=s;$('mArt').src=small(s.art);$('mT').textContent=s.n;$('mA').textContent=s.a;$('fArt').src=s.art;$('fBg').style.backgroundImage=`url("${s.art.replace(/"/g,'')}")`;$('fT').textContent=s.n;$('fA').textContent=s.a;$('fSrc').textContent=(srcLabel?srcLabel+' ・ ':'')+`残り ${remain()} 曲`;updLike();
+function show(s){cur=s;$('mArt').src=small(s.art);$('mT').textContent=s.n;$('mA').textContent=s.a;$('fArt').src=s.art;$('fBg').style.backgroundImage=`url("${s.art.replace(/"/g,'')}")`;$('fT').textContent=s.n;$('fA').textContent=s.a;updLike();
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:s.n,artist:s.a,artwork:s.art?[{src:s.art,sizes:'600x600',type:'image/jpeg'}]:[]})}
 function setPlay(v){const h=v?'#i-pause':'#i-play';$('mPlay').innerHTML=`<svg><use href="${h}"/></svg>`;$('fPlay').innerHTML=`<svg viewBox="0 0 24 24"><use href="${h}"/></svg>`;$('full').classList.toggle('paused',!v)}
 const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -273,12 +268,12 @@ function toggleLike(s){if(likes[s.id]){delete likes[s.id];toast('お気に入り
 $('fLike').onclick=()=>cur&&toggleLike(cur);
 const likeArr=()=>Object.values(likes).sort((a,b)=>b.t-a.t);
 const rowHTML=(s,i,k)=>`<div class="row" data-act="play" data-i="${i}" data-k="${k}"><img src="${esc(small(s.art))}" alt="" loading="lazy"><div class="m"><div class="t">${esc(s.n)}</div><div class="a">${esc(s.a)}</div></div>${k==='like'?`<a class="ib" href="${esc(s.u)}" target="_blank" rel="noopener" aria-label="Apple Musicで開く"><svg><use href="#i-note"/></svg></a><button class="ib off" data-act="del" data-i="${i}" data-k="like" aria-label="外す"><svg><use href="#i-x"/></svg></button>`:`<button class="ib${likes[s.id]?'':' off'}" data-act="like" data-i="${i}" data-k="${k}" aria-label="お気に入り"><svg><use href="${likes[s.id]?'#i-heart':'#i-heart-o'}"/></svg></button>`}</div>`;
-function drawLikes(){const a=likeArr();$('lsub').textContent=`${a.length}曲`;$('llist').innerHTML=a.length?a.map((s,i)=>rowHTML(s,i,'like')).join(''):'<div class="empty">再生画面のハートを押すとここに入る</div>';if(lastSearch.length)drawSearch()}
+function drawLikes(){const a=likeArr();$('llist').innerHTML=a.length?a.map((s,i)=>rowHTML(s,i,'like')).join(''):'<div class="empty">まだありません</div>';if(lastSearch.length)drawSearch()}
 function onRow(e){const el=e.target.closest('[data-act]');if(!el||e.target.closest('a'))return;const arr=el.dataset.k==='like'?likeArr():lastSearch;const s=arr[Number(el.dataset.i)];if(!s)return;e.stopPropagation();
  if(el.dataset.act==='play')playOne(s);else if(el.dataset.act==='like')toggleLike(s);else if(el.dataset.act==='del'){delete likes[s.id];LS.set('likes',likes);updLike();drawLikes()}}
 $('llist').onclick=onRow;$('sres').onclick=onRow;
 $('lshuf').onclick=()=>{const a=likeArr();a.length?start(a,false,'お気に入り'):toast('まだお気に入りがない')};
-$('lcopy').onclick=async()=>{const code=likeArr().map(s=>s.id).join(',');if(!code){toast('まだお気に入りがない');return}try{await navigator.clipboard.writeText(code);toast('コピーした')}catch(e){prompt('これをコピーして',code)}};
+$('lcopy').onclick=async()=>{const code=likeArr().map(s=>s.id).join(',');if(!code){toast('まだお気に入りがない');return}try{await navigator.clipboard.writeText(code);toast('コピーしました')}catch(e){prompt('これをコピーして',code)}};
 // search
 function drawSearch(){$('sbar').hidden=!lastSearch.length;$('sres').innerHTML=lastSearch.length?`<div class="list">${lastSearch.map((s,i)=>rowHTML(s,i,'search')).join('')}</div>`:'<div class="empty">見つからなかった</div>'}
 $('sf').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('sres').innerHTML='<div class="empty">探し中…</div>';try{lastSearch=(await search(q,100)).filter(s=>s.p)}catch(err){lastSearch=[]}drawSearch()};
