@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.3.0
+// @version      1.3.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -567,13 +567,13 @@ const CSS = `
  #shk .btns{gap:2px}#shk #shk-prev{display:none}#shk .btns .pp{width:40px;height:40px;background:none}#shk .btns .pp svg{fill:var(--ink)}
  #shk .rt{display:none}
  #shk .np{display:none}
- #shk.sheet .np{display:flex;position:fixed;inset:0;bottom:auto;height:calc(100% - 200px - env(safe-area-inset-bottom));z-index:2;border:0;padding:calc(10px + env(safe-area-inset-top)) 24px 10px;background:var(--panel)}
+ #shk.sheet .np{display:flex;position:fixed;inset:0;bottom:auto;height:calc(100% - 252px - env(safe-area-inset-bottom) - env(safe-area-inset-bottom));overflow:auto;z-index:2;border:0;padding:calc(10px + env(safe-area-inset-top)) 24px 10px;background:var(--panel)}
  #shk.sheet .sheetx{display:block;align-self:center;font-size:26px;color:var(--sub);height:32px;margin-bottom:6px}
  #shk.sheet .np .big{width:min(100%,46vh);align-self:center}
  #shk.sheet .main{visibility:hidden}
- #shk.sheet .bar{flex-direction:column;align-items:stretch;margin:0;border-radius:0;background:var(--panel);box-shadow:none;padding:6px 24px 10px;height:200px;justify-content:center;gap:12px}
+ #shk.sheet .bar{flex-direction:column;align-items:stretch;margin:0;border-radius:0;background:var(--panel);box-shadow:none;padding:6px 24px 10px;height:190px;justify-content:center;gap:12px;position:relative;z-index:3}
  #shk.sheet .now{display:none}
- #shk.sheet .prog{position:static}#shk.sheet .prog span{display:inline}#shk.sheet .track{height:4px}
+ #shk.sheet .ctr{align-items:stretch;gap:12px}#shk.sheet .prog{position:static;width:100%}#shk.sheet .prog span{display:inline}#shk.sheet .track{height:4px}
  #shk.sheet .btns{justify-content:center;gap:34px}#shk.sheet #shk-prev{display:flex}#shk.sheet .btns .pp{width:62px;height:62px;background:var(--ink)}#shk.sheet .btns .pp svg{fill:var(--bg)}
  #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
  #shk.sheet .seg button{padding:0 9px}
