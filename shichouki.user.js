@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.9.0
+// @version      1.9.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -924,7 +924,7 @@ const UI = {};
     start(all, keys.includes('rnd|x'), label || '');
   }
   UI.shuffleSelected = () => playSources([...st.sel]);
-  const labelOf = k => { const el = root.querySelector(`.tile[data-k="${CSS.escape(k)}"] .nm`) || root.querySelector(`.tile[data-k="${CSS.escape(k)}"]`); return (el ? el.childNodes[0]?.textContent || el.textContent : '').trim(); };
+  const labelOf = k => { const tl = [...root.querySelectorAll('.tile[data-k]')].find(t => t.dataset.k === k); return (tl?.querySelector('.nm')?.textContent || '').trim(); };
   UI.tray = () => {
     const t = $('tray'), n = st.sel.size;
     const g = $('go'); if (g) { g.disabled = !n; g.innerHTML = `${ICON.shuffle}シャッフル${n ? `（${n}）` : ''}`; }
