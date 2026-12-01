@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.2.1
+// @version      1.2.2
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -258,10 +258,10 @@ function setVol(v, ramp) {
 }
 // 確実にサビへ飛ぶ: 再生が始まるのを待ってからシークして、ちゃんと飛べたか確認する
 async function seekSure(t) {
-  for (let i = 0; i < 40 && !(mk.isPlaying && (mk.currentPlaybackDuration || 0) > 0); i++) await sleep(100);
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 8; k++) {
+    if (k > 0) for (let i = 0; i < 10 && !(mk.isPlaying && (mk.currentPlaybackDuration || 0) > 0); i++) await sleep(80);
     try { await mk.seekToTime(t); } catch (e) {}
-    await sleep(200 + k * 150);
+    await sleep(120 + k * 60);
     if (Math.abs((mk.currentPlaybackTime || 0) - t) < 3) return true;
   }
   return false;
