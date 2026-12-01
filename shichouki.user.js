@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.6.0
+// @version      1.7.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -473,168 +473,246 @@ async function like() {
 
 /* ---------------- UI ---------------- */
 const CSS = `
-#shk-open{position:fixed;right:20px;bottom:96px;z-index:2147483000;height:44px;padding:0 18px;border-radius:22px;border:0;background:#fa2d48;color:#fff;font:600 14px -apple-system,"Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;box-shadow:0 6px 20px #0005;cursor:pointer}
-#shk{--bg:#1e1e1e;--side:#262626;--panel:#232323;--card:#2c2c2e;--line:#3a3a3c;--ink:#f5f5f7;--sub:#9a9aa0;--red:#fa2d48;--hover:#ffffff12;
- position:fixed;inset:0;z-index:2147483001;display:grid;grid-template-columns:232px minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) 84px;background:var(--bg);color:var(--ink);
- font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-@media (prefers-color-scheme:light){#shk{--bg:#fff;--side:#f6f6f6;--panel:#fafafa;--card:#f0f0f2;--line:#e3e3e6;--ink:#1d1d1f;--sub:#86868b;--hover:#0000000a}}
-#shk[hidden]{display:none}
-#shk *{box-sizing:border-box;min-width:0}
-#shk button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
-#shk ::-webkit-scrollbar{width:10px}#shk ::-webkit-scrollbar-thumb{background:#8884;border-radius:5px;border:3px solid transparent;background-clip:padding-box}
-#shk .side{grid-row:1;grid-column:1;background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
-#shk .brand{font-weight:700;font-size:15px;padding:2px 10px 14px;display:flex;align-items:center;gap:8px}
-#shk .brand i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#fa2d48,#a01b6b);display:inline-block}
-#shk .sbox{display:flex;align-items:center;gap:6px;height:32px;border-radius:8px;background:var(--card);padding:0 10px;margin-bottom:12px;border:1px solid transparent}
-#shk .sbox:focus-within{border-color:var(--red)}
+#shk-open{position:fixed;right:20px;bottom:96px;z-index:2147483000;height:44px;padding:0 18px 0 14px;border-radius:22px;border:.5px solid #ffffff30;background:linear-gradient(135deg,#fa2d48,#c2185b);color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;box-shadow:0 8px 24px #fa2d4855,0 2px 6px #0004;cursor:pointer;display:inline-flex;align-items:center;gap:7px;letter-spacing:.2px}
+#shk-open svg{width:18px;height:18px;fill:currentColor}
+#shk{--bg:#141416;--side:rgba(30,30,33,.72);--panel:#18181b;--card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.1);--line:rgba(255,255,255,.08);--ink:#f5f5f7;--sub:rgba(235,235,245,.55);--red:#fa2d48;--hover:rgba(255,255,255,.06);--glass:rgba(28,28,30,.72);--art:none;
+ position:fixed;inset:0;z-index:2147483001;display:grid;grid-template-columns:240px minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr) 88px;background:var(--bg);color:var(--ink);
+ font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.1px}
+@media (prefers-color-scheme:light){#shk{--bg:#fbfbfd;--side:rgba(246,246,248,.8);--panel:#f5f5f7;--card:rgba(0,0,0,.045);--card2:rgba(0,0,0,.07);--line:rgba(0,0,0,.08);--ink:#1d1d1f;--sub:rgba(60,60,67,.6);--hover:rgba(0,0,0,.045);--glass:rgba(250,250,252,.78)}}
+#shk[hidden]{display:none}#shk *{box-sizing:border-box;min-width:0}
+#shk button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+#shk svg{display:block;fill:currentColor;flex:none}
+#shk ::-webkit-scrollbar{width:10px}#shk ::-webkit-scrollbar-thumb{background:#8885;border-radius:5px;border:3px solid transparent;background-clip:padding-box}
+/* サイドバー */
+#shk .side{grid-row:1;grid-column:1;background:var(--side);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border-right:.5px solid var(--line);padding:22px 12px 14px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+#shk .brand{font-weight:700;font-size:16px;padding:0 10px 16px;display:flex;align-items:center;gap:10px;letter-spacing:-.2px}
+#shk .brand i{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#fa2d48,#a01b6b);display:grid;place-items:center;box-shadow:0 4px 10px #fa2d4840}
+#shk .brand i svg{width:16px;height:16px;fill:#fff}
+#shk .sbox{display:flex;align-items:center;gap:8px;height:34px;border-radius:10px;background:var(--card);padding:0 11px;margin-bottom:14px;border:1px solid transparent;transition:border-color .15s,background .15s}
+#shk .sbox:focus-within{border-color:var(--red);background:var(--card2)}
+#shk .sbox svg{width:15px;height:15px;color:var(--sub)}
 #shk .sbox input{flex:1;border:0;background:none;color:var(--ink);font:inherit;outline:0}
-#shk .nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--ink);text-align:left;width:100%}
+#shk .nav{display:flex;align-items:center;gap:11px;height:36px;padding:0 10px;border-radius:9px;color:var(--ink);text-align:left;width:100%;transition:background .12s}
 #shk .nav:hover{background:var(--hover)}
-#shk .nav.on{background:var(--hover);color:var(--red);font-weight:600}
-#shk .nav .ic{width:18px;text-align:center;color:var(--red)}
-#shk .nav .ct{margin-left:auto;color:var(--sub);font-size:12px;font-weight:400}
-#shk .sideh{font-size:11px;color:var(--sub);font-weight:600;padding:14px 10px 4px}
-#shk .keys{margin-top:auto;font-size:11px;color:var(--sub);padding:10px;line-height:1.9}
-#shk .keys b{display:inline-block;min-width:20px;padding:0 5px;border-radius:4px;background:var(--card);color:var(--ink);font-weight:600;text-align:center;margin-right:4px}
-#shk .main{grid-row:1;grid-column:2;overflow:auto;padding:28px 36px 40px}
-#shk h1{font-size:30px;font-weight:800;margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;white-space:nowrap}
-#shk h2{font-size:18px;font-weight:700;margin:26px 0 10px}
-#shk .pill{height:36px;padding:0 18px;white-space:nowrap;border-radius:18px;background:var(--red);color:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
-#shk .pill:disabled{opacity:.35;cursor:default}
-#shk .pill.ghost{background:var(--card);color:var(--red)}
-#shk .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
-#shk .tile{position:relative;aspect-ratio:1.6;border-radius:10px;color:#fff;text-align:left;padding:12px;display:flex;align-items:flex-end;font-weight:700;font-size:15px;line-height:1.2;transition:transform .12s;overflow:hidden}
-#shk .tile:hover{transform:translateY(-2px)}
-#shk .tile::after{content:"";position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 0 #fff;transition:box-shadow .12s}
+#shk .nav.on{background:var(--card2);font-weight:600}
+#shk .nav .ic{width:20px;height:20px;color:var(--red);display:grid;place-items:center}#shk .nav .ic svg{width:19px;height:19px}
+#shk .nav .ct{margin-left:auto;color:var(--sub);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#shk .sideh{font-size:11px;color:var(--sub);font-weight:700;padding:16px 10px 6px;letter-spacing:.4px}
+#shk .keys{margin-top:auto;font-size:11px;color:var(--sub);padding:12px 10px 0;line-height:2}
+#shk .keys b{display:inline-block;min-width:20px;padding:0 5px;border-radius:5px;background:var(--card);color:var(--ink);font-weight:600;text-align:center;margin-right:4px;font-size:10.5px;line-height:18px}
+/* メイン */
+#shk .main{grid-row:1;grid-column:2;overflow:auto;padding:34px 40px 48px;animation:shkIn .25s ease}
+@keyframes shkIn{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+#shk h1{font-size:34px;font-weight:800;margin:0 0 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;white-space:nowrap;letter-spacing:-.6px;line-height:1.1}
+#shk h2{font-size:20px;font-weight:700;margin:30px 0 12px;letter-spacing:-.3px}
+#shk .pill{height:34px;padding:0 16px;border-radius:17px;background:var(--red);color:#fff;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:0;transition:transform .1s,filter .15s;box-shadow:0 4px 14px #fa2d4833}
+#shk .pill:hover{filter:brightness(1.08)}#shk .pill:active{transform:scale(.97)}
+#shk .pill svg{width:15px;height:15px}
+#shk .pill:disabled{opacity:.35;cursor:default;box-shadow:none}
+#shk .pill.ghost{background:var(--card);color:var(--red);box-shadow:none}
+#shk .pill.ghost:hover{background:var(--card2);filter:none}
+/* タイル */
+#shk .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:16px}
+#shk .tile{position:relative;aspect-ratio:1.55;border-radius:14px;color:#fff;text-align:left;padding:14px;display:flex;align-items:flex-end;font-weight:800;font-size:16px;line-height:1.2;letter-spacing:-.2px;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s;overflow:hidden;box-shadow:0 6px 18px #0003;isolation:isolate}
+#shk .tile::before{content:"";position:absolute;right:-22%;top:-38%;width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffffff40,#ffffff00 70%);z-index:-1}
+#shk .tile:hover{transform:translateY(-3px);box-shadow:0 12px 26px #0004}
+#shk .tile::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 0 #fff;transition:box-shadow .15s}
 #shk .tile.on::after{box-shadow:inset 0 0 0 3px #fff}
-#shk .tile .ck{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;background:#fff;color:#fa2d48;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
+#shk .tile .ck{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:#fff;color:#fa2d48;display:none;align-items:center;justify-content:center;box-shadow:0 2px 6px #0004}
+#shk .tile .ck svg{width:14px;height:14px}
 #shk .tile.on .ck{display:flex}
-#shk .tile .sh{position:absolute;inset:0;background:linear-gradient(transparent 35%,#000c)}#shk .tile .nm{position:relative}
-#shk .tile.stn .ck{display:flex;background:#fa2d48;font-size:0}#shk .tile.stn .ck::before{content:'▶';font-size:10px;color:#fff}
+#shk .tile .sh{position:absolute;inset:0;background:linear-gradient(transparent 30%,#000c);z-index:-1}#shk .tile .nm{position:relative}
+#shk .tile.stn{aspect-ratio:1;align-items:flex-end}
+#shk .tile.stn .ck{display:flex;background:#fa2d48;color:#fff;width:34px;height:34px;top:auto;bottom:12px;right:12px;opacity:0;transform:scale(.8);transition:.18s}
+#shk .tile.stn:hover .ck{opacity:1;transform:none}
+#shk .tile.stn .nm{padding-right:40px}
+/* 曲リスト */
 #shk table{width:100%;border-collapse:collapse}
-#shk tr.r{height:56px;border-bottom:1px solid var(--line)}
-#shk tr.r:hover{background:var(--hover)}
-#shk tr.r.cur{color:var(--red)}
-#shk td{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
-#shk td.art{width:56px;padding-left:4px}#shk td.art img{width:40px;height:40px;border-radius:5px;display:block;background:var(--card)}
-#shk td.t{width:42%;font-weight:500}#shk td.a{color:var(--sub)}#shk td.x{width:120px;text-align:right;color:var(--sub);font-size:12px}
+#shk tr.r{height:60px;cursor:pointer}
+#shk tr.r td{border-bottom:.5px solid var(--line)}
+#shk tr.r:hover td{background:var(--hover)}
+#shk tr.r:hover td:first-child{border-radius:8px 0 0 8px}#shk tr.r:hover td:last-child{border-radius:0 8px 8px 0}
+#shk tr.r.cur .t{color:var(--red)}
+#shk td{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
+#shk td.art{width:62px;padding-left:6px;position:relative}
+#shk td.art img{width:44px;height:44px;border-radius:6px;display:block;background:var(--card);box-shadow:0 2px 6px #0003}
+#shk tr.r.cur td.art::after{content:"";position:absolute;left:6px;top:50%;width:44px;height:44px;transform:translateY(-50%);border-radius:6px;background:#0008 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Crect x='3' y='8' width='3' height='9' rx='1'%3E%3Canimate attributeName='height' values='9;4;12;9' dur='.9s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='8;13;5;8' dur='.9s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='8.5' y='4' width='3' height='13' rx='1'%3E%3Canimate attributeName='height' values='13;6;10;13' dur='.8s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='4;11;7;4' dur='.8s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='14' y='10' width='3' height='7' rx='1'%3E%3Canimate attributeName='height' values='7;12;5;7' dur='1s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='10;5;12;10' dur='1s' repeatCount='indefinite'/%3E%3C/rect%3E%3C/g%3E%3C/svg%3E") center/20px no-repeat}
+#shk td.t{width:44%;font-weight:600}#shk td.a{color:var(--sub)}#shk td.x{width:130px;text-align:right;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
 #shk td.b{width:96px;text-align:right}
-#shk .ib{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--red);font-size:15px}
-#shk .ib:hover{background:var(--hover)}#shk .ib.off{color:var(--sub)}
-#shk .empty{color:var(--sub);padding:40px 0;text-align:center}
-#shk .np{grid-row:1;grid-column:3;background:var(--panel);border-left:1px solid var(--line);padding:24px 22px;overflow:auto;display:flex;flex-direction:column}
-#shk .np .big{width:100%;aspect-ratio:1;border-radius:10px;background:var(--card) center/cover;box-shadow:0 14px 40px #0006}
-#shk .np .t{font-size:19px;font-weight:700;margin-top:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shk .np .a{color:var(--sub);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shk .tag{display:inline-flex;margin-top:10px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:6px;background:#fa2d4822;color:var(--red);align-self:flex-start}
+#shk .ib{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--red);transition:background .12s}
+#shk .ib svg{width:17px;height:17px}
+#shk .ib:hover{background:var(--card2)}#shk .ib.off{color:var(--sub)}
+#shk .empty{color:var(--sub);padding:44px 0;text-align:center}
+/* 再生中パネル */
+#shk .np{grid-row:1;grid-column:3;position:relative;background:var(--panel);border-left:.5px solid var(--line);padding:26px 24px;overflow:auto;display:flex;flex-direction:column;isolation:isolate}
+#shk .np::before{content:"";position:absolute;inset:-60px;background:var(--art) center/cover no-repeat;filter:blur(70px) saturate(1.7);opacity:.55;z-index:-1;transition:background-image .6s}
+#shk .np::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,var(--panel) 85%);z-index:-1}
+#shk .np .big{width:100%;aspect-ratio:1;border-radius:12px;background:var(--card) center/cover;box-shadow:0 22px 50px #0008,0 0 0 .5px #ffffff15;flex:none;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#shk.paused .np .big{transform:scale(.9)}
+#shk .np .t{font-size:21px;font-weight:800;margin-top:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+#shk .np .a{color:var(--sub);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shk .tag{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:7px;background:#fa2d481f;color:var(--red);align-self:flex-start;font-variant-numeric:tabular-nums}
 #shk .tag.pv{background:var(--card);color:var(--sub)}
-#shk .map{position:relative;height:26px;margin-top:14px;border-radius:5px;background:var(--card);overflow:hidden}
-#shk .map i{position:absolute;top:0;bottom:0;background:#fa2d4840}
-#shk .map i.sel{background:#fa2d48aa}
-#shk .map b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);transition:left .2s linear}
-#shk .maplab{display:flex;justify-content:space-between;color:var(--sub);font-size:11px;margin-top:4px}
-#shk .np h3{font-size:13px;color:var(--sub);font-weight:600;margin:22px 0 6px}
-#shk .q{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:8px}
+#shk .map{position:relative;height:6px;margin-top:16px;border-radius:3px;background:var(--card2);overflow:visible;flex:none}
+#shk .map i{position:absolute;top:0;bottom:0;border-radius:3px;background:#fa2d4855}
+#shk .map i.sel{background:var(--red);box-shadow:0 0 12px #fa2d4880}
+#shk .map b{position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;background:var(--ink);transition:left .2s linear;box-shadow:0 0 0 2px var(--panel)}
+#shk .maplab{display:flex;justify-content:space-between;color:var(--sub);font-size:10.5px;margin-top:7px;font-variant-numeric:tabular-nums}
+#shk .np h3{font-size:12px;color:var(--sub);font-weight:700;margin:24px 0 6px;letter-spacing:.4px}
+#shk .q{display:flex;align-items:center;gap:11px;padding:6px;border-radius:10px;cursor:pointer;transition:background .12s}
 #shk .q:hover{background:var(--hover)}
-#shk .q img{width:38px;height:38px;border-radius:5px;background:var(--card);flex:none}
-#shk .q .m{flex:1}#shk .q .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#shk .q .m div+div{color:var(--sub);font-size:12px}
-#shk .q .w{font-size:11px;color:var(--sub)}
-#shk .bar{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:20px;padding:0 20px;border-top:1px solid var(--line);background:var(--side)}
-#shk .now{display:flex;align-items:center;gap:12px}
-#shk .now img{width:52px;height:52px;border-radius:6px;background:var(--card);flex:none}
-#shk .now .m{flex:1}#shk .now .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#shk .now .m div+div{color:var(--sub);font-size:13px}
-#shk .lk{font-size:20px;color:var(--sub);width:36px;height:36px;border-radius:50%}
-#shk .lk.on{color:var(--red)}#shk .lk:hover{background:var(--hover)}
-#shk .ctr{display:flex;flex-direction:column;align-items:center;gap:6px}
-#shk .btns{display:flex;align-items:center;gap:22px}
-#shk .btns button{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-#shk .btns button:hover{background:var(--hover)}
-#shk .btns svg{fill:var(--ink)}
-#shk .btns .pp{width:46px;height:46px;background:var(--ink)}#shk .btns .pp svg{fill:var(--bg)}
-#shk .prog{display:flex;align-items:center;gap:10px;width:100%;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-#shk .track{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden;cursor:pointer}
-#shk .track i{display:block;height:100%;width:0;background:var(--red)}
+#shk .q img{width:40px;height:40px;border-radius:6px;background:var(--card);flex:none;box-shadow:0 2px 6px #0003}
+#shk .q .m{flex:1}#shk .q .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}#shk .q .m div+div{color:var(--sub);font-size:12px;font-weight:400}
+#shk .q .w{font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#shk .alink{text-align:left;max-width:100%}#shk .alink:hover{color:var(--red)}
+#shk .dig{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#shk .dig .pill{height:32px;padding:0 13px;font-size:12.5px}
+#shk .lyr{margin-top:20px;min-height:104px}
+#shk .lyr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .3s}
+#shk .lyr .l0,#shk .lyr .l2{color:var(--sub);font-size:14px;font-weight:700;filter:blur(.6px);opacity:.55}
+#shk .lyr .l1{font-size:22px;font-weight:800;margin:6px 0;white-space:normal;line-height:1.3;letter-spacing:-.3px;animation:shkLy .35s ease}
+@keyframes shkLy{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#shk .sheetx,#shk .sheetbg{display:none}
+/* 再生バー */
+#shk .bar{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:20px;padding:0 22px;border-top:.5px solid var(--line);background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);z-index:3}
+#shk .now{display:flex;align-items:center;gap:13px}
+#shk .now img{width:56px;height:56px;border-radius:8px;background:var(--card);flex:none;box-shadow:0 4px 12px #0005}
+#shk .now .m{flex:1}#shk .now .m div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}#shk .now .m div+div{color:var(--sub);font-size:13px;font-weight:400}
+#shk .lk{width:38px;height:38px;border-radius:50%;color:var(--sub);display:grid;place-items:center;transition:transform .15s}
+#shk .lk svg{width:21px;height:21px}
+#shk .lk.on{color:var(--red);animation:shkPop .35s ease}#shk .lk:hover{background:var(--hover)}
+@keyframes shkPop{40%{transform:scale(1.3)}100%{transform:none}}
+#shk .ctr{display:flex;flex-direction:column;align-items:center;gap:7px}
+#shk .btns{display:flex;align-items:center;gap:26px}
+#shk .btns button{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .1s,background .12s}
+#shk .btns button:hover{background:var(--hover)}#shk .btns button:active{transform:scale(.92)}
+#shk .btns svg{width:24px;height:24px;fill:var(--ink)}
+#shk .btns .pp{width:48px;height:48px;background:var(--ink);box-shadow:0 4px 14px #0005}#shk .btns .pp:hover{background:var(--ink);transform:scale(1.04)}
+#shk .btns .pp svg{fill:var(--bg);width:22px;height:22px}
+#shk .prog{display:flex;align-items:center;gap:10px;width:100%;max-width:560px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#shk .track{flex:1;height:4px;border-radius:2px;background:var(--card2);overflow:hidden;cursor:pointer;transition:height .12s}
+#shk .track:hover{height:6px}
+#shk .track i{display:block;height:100%;width:0;background:var(--red);border-radius:2px}
 #shk .rt{display:flex;align-items:center;justify-content:flex-end;gap:14px}
-#shk .seg{display:flex;background:var(--card);border-radius:8px;padding:2px}
-#shk .seg button{height:28px;padding:0 10px;border-radius:6px;font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap}
-#shk .seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0003}
-#shk input[type=range]{width:90px;accent-color:var(--red)}
-#shk .close{width:32px;height:32px;border-radius:8px;color:var(--sub);font-size:16px}#shk .close:hover{background:var(--hover);color:var(--ink)}
-#shk .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-12px);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:20px;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:3}
+#shk .seg{display:flex;background:var(--card);border-radius:9px;padding:2px}
+#shk .seg button{height:28px;padding:0 10px;border-radius:7px;font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap;transition:all .15s}
+#shk .seg button.on{background:var(--card2);color:var(--ink);box-shadow:0 1px 4px #0003}
+#shk input[type=range]{width:92px;accent-color:var(--red)}
+#shk .close{width:32px;height:32px;border-radius:9px;color:var(--sub);display:grid;place-items:center}#shk .close svg{width:16px;height:16px}#shk .close:hover{background:var(--hover);color:var(--ink)}
+#shk .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-14px);background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:var(--ink);border:.5px solid var(--line);padding:10px 20px;border-radius:22px;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:.25s cubic-bezier(.2,.8,.2,1);z-index:9;box-shadow:0 10px 30px #0006;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 #shk .toast.on{opacity:1;transform:translate(-50%,0)}
-#shk .imp{display:flex;gap:8px;margin:6px 0 4px}
-#shk .imp input{flex:1;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
-#shk .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px}
-#shk .acard{text-align:center;padding:8px;border-radius:12px}#shk .acard:hover{background:var(--hover)}
-#shk .aimg{width:100%;aspect-ratio:1;border-radius:50%;background:var(--card) center/cover;box-shadow:0 6px 18px #0004}
-#shk .aimg.big{width:180px;flex:none}
-#shk .an{font-weight:600;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shk .lv{color:var(--red);font-size:12px;font-weight:600;margin-top:2px}
-#shk .ahead{display:flex;align-items:center;gap:28px;margin-bottom:10px}
-#shk .alink{text-align:left;max-width:100%}#shk .alink:hover{text-decoration:underline;color:var(--ink)}
-#shk .dig{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#shk .dig .pill{height:32px;padding:0 13px;font-size:13px}
-@media (max-width:1180px){#shk{grid-template-columns:220px minmax(0,1fr)}#shk .np{display:none}}
-@media (max-width:860px){#shk .bar{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#shk .rt{display:none}}
-#shk .lyr{margin-top:16px;min-height:96px}
-#shk .lyr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .2s}
-#shk .lyr .l0,#shk .lyr .l2{color:var(--sub);font-size:13px;opacity:.7}
-#shk .lyr .l1{font-size:19px;font-weight:800;margin:4px 0;white-space:normal;line-height:1.35}
-#shk .tmchip{position:fixed;top:14px;right:360px;z-index:4;height:32px;padding:0 14px;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px #0005}
-#shk .tmchip.brk{background:#1fa37a}
-#shk .tmcard{background:var(--card);border-radius:16px;padding:24px;text-align:center;max-width:460px}
-#shk .tmph{color:var(--sub);font-weight:600}
-#shk .tmclk{font-size:64px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:4px 0 14px}
+#shk .imp{display:flex;gap:8px;margin:6px 0 10px}#shk .imp input{flex:1;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
+/* アーティスト */
+#shk .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px}
+#shk .acard{text-align:center;padding:10px;border-radius:14px;transition:background .12s}#shk .acard:hover{background:var(--hover)}
+#shk .aimg{width:100%;aspect-ratio:1;border-radius:50%;background:var(--card) center/cover;box-shadow:0 8px 22px #0005}
+#shk .aimg.big{width:200px;flex:none}
+#shk .an{font-weight:700;margin-top:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shk .lv{color:var(--red);font-size:12px;font-weight:700;margin-top:2px}
+#shk .ahead{display:flex;align-items:center;gap:30px;margin-bottom:12px}
+#shk .ahead h1{font-size:40px}
+/* タイマー */
+#shk .tmchip{position:fixed;top:16px;right:376px;z-index:4;height:32px;padding:0 14px 0 12px;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 6px 18px #fa2d4855;display:inline-flex;align-items:center;gap:6px}
+#shk .tmchip svg{width:15px;height:15px}
+#shk .tmchip.brk{background:#1fa37a;box-shadow:0 6px 18px #1fa37a55}
+#shk .tmcard{position:relative;overflow:hidden;background:linear-gradient(135deg,#fa2d48,#7a1fa2);color:#fff;border-radius:22px;padding:30px;text-align:center;max-width:480px;box-shadow:0 14px 40px #fa2d4840}
+#shk .tmcard.brk{background:linear-gradient(135deg,#1fa37a,#1569c7)}
+#shk .tmph{opacity:.85;font-weight:700;letter-spacing:.5px}
+#shk .tmclk{font-size:76px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-2px;margin:2px 0 16px;line-height:1.05}
 #shk .tmbtns{display:flex;gap:10px;justify-content:center}
-#shk .exam{margin-top:14px;font-size:15px;color:var(--sub)}#shk .exam b{color:var(--red);font-size:22px}
-#shk .seg.big{display:inline-flex}#shk .seg.big button{height:34px;padding:0 16px;font-size:14px}
-#shk .tsel{height:38px;min-width:240px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit}
-@media (max-width:1180px){#shk .tmchip{right:16px}}
-#shk .mtabs,#shk .sheetx,#shk .msearch{display:none}
+#shk .tmcard .pill{background:#fff;color:#141416;box-shadow:none}#shk .tmcard .pill.ghost{background:#ffffff2e;color:#fff}
+#shk .exam{margin-top:16px;font-size:15px;color:var(--sub)}#shk .exam b{color:var(--red);font-size:26px;font-variant-numeric:tabular-nums}
+#shk .seg.big{display:inline-flex}#shk .seg.big button{height:36px;padding:0 18px;font-size:14px}
+#shk .tsel{height:40px;min-width:260px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
+#shk .hint{color:var(--sub)}
+#shk .mtabs,#shk .msearch{display:none}
+@media (max-width:1180px){#shk{grid-template-columns:230px minmax(0,1fr)}#shk .np{display:none}#shk .tmchip{right:18px}}
+@media (max-width:860px){#shk .bar{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#shk .rt{display:none}}
+/* ---------- スマホ ---------- */
 @media (max-width:760px){
- #shk-open{right:12px;bottom:calc(150px + env(safe-area-inset-bottom));height:40px;padding:0 14px;font-size:13px}
- #shk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;font-size:15px;padding-top:env(safe-area-inset-top)}
+ #shk-open{right:12px;bottom:calc(150px + env(safe-area-inset-bottom));height:42px;padding:0 15px 0 12px;font-size:13.5px}
+ #shk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);font-size:15px}
  #shk .side,#shk .keys{display:none}
- #shk .main{grid-row:1;grid-column:1;padding:16px 16px 24px;-webkit-overflow-scrolling:touch}
- #shk h1{font-size:28px;gap:8px;margin-bottom:12px}
- #shk h1 .pill{height:34px;padding:0 14px;font-size:13px}
- #shk h2{font-size:19px;margin:22px 0 10px}
- #shk .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- #shk .tile{font-size:14px;padding:10px}
+ #shk .main{grid-row:1;grid-column:1;padding:calc(18px + env(safe-area-inset-top)) 18px calc(170px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+ #shk h1{font-size:32px;gap:8px;margin-bottom:14px}
+ #shk h1 .pill{height:32px;padding:0 13px;font-size:13px}
+ #shk h2{font-size:21px;margin:26px 0 12px}
+ #shk .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #shk .tile{font-size:15px;padding:12px;border-radius:12px}
  #shk .tile:hover{transform:none}
- #shk .agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ #shk .tile.stn .ck{opacity:1;transform:none;width:30px;height:30px}
+ #shk .agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
  #shk .acard{padding:4px}#shk .an{font-size:13px}
- #shk .ahead{flex-direction:column;align-items:flex-start;gap:14px}#shk .aimg.big{width:140px}
- #shk td.a,#shk td.x{display:none}#shk td.t{width:auto}#shk td.b{width:84px}
- #shk tr.r{height:60px}#shk .ib{width:38px;height:38px}
- #shk .msearch{display:block;margin:0 0 14px}#shk .msearch input{width:100%;height:40px;border-radius:10px;border:0;background:var(--card);color:var(--ink);padding:0 14px;font-size:16px;outline:0}
+ #shk .ahead{flex-direction:column;align-items:flex-start;gap:16px}#shk .aimg.big{width:150px}#shk .ahead h1{font-size:32px}
+ #shk td.a,#shk td.x{display:none}#shk td.t{width:auto;white-space:normal;line-height:1.25}
+ #shk td.b{width:80px}#shk tr.r{height:64px}#shk .ib{width:38px;height:38px}
+ #shk .msearch{display:block;margin:0 0 16px}
+ #shk .msearch input{width:100%;height:42px;border-radius:12px;border:0;background:var(--card2);color:var(--ink);padding:0 14px 0 38px;font-size:17px;outline:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%238e8e93'%3E%3Cpath d='M10 3a7 7 0 015.6 11.2l4.6 4.6a1 1 0 01-1.4 1.4l-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center;background-size:18px}
  #shk .imp{flex-direction:column}
- #shk .mtabs{grid-row:3;grid-column:1;display:flex;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
- #shk .mtabs .nav{flex:1;flex-direction:column;justify-content:center;gap:0;height:52px;padding:0;font-size:10px;color:var(--sub);background:none;border-radius:0}
- #shk .mtabs .nav b{font-size:20px;line-height:1.1;font-weight:400}
+ #shk .tmcard{padding:26px 20px}#shk .tmclk{font-size:64px}
+ #shk .tsel{min-width:0;width:100%}
+ /* タブバー（ガラス） */
+ #shk .mtabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);border-top:.5px solid var(--line);padding:6px 6px calc(4px + env(safe-area-inset-bottom))}
+ #shk .mtabs .nav{flex:1;flex-direction:column;justify-content:center;gap:3px;height:50px;padding:0;font-size:10px;font-weight:600;color:var(--sub);background:none;border-radius:0}
+ #shk .mtabs .nav svg{width:24px;height:24px}
  #shk .mtabs .nav.on{color:var(--red);background:none}
- #shk .bar{grid-row:2;grid-column:1;display:flex;align-items:center;gap:6px;padding:8px 10px;margin:0 8px 6px;border:0;border-radius:14px;background:var(--card);box-shadow:0 4px 18px #0005;position:relative}
- #shk .now{flex:1}#shk .now img{width:44px;height:44px}#shk .now .m div{font-size:14px}#shk .now .m div+div{font-size:12px}
- #shk .ctr{flex:none;gap:0}#shk .prog{position:absolute;left:14px;right:14px;bottom:3px;width:auto}#shk .prog span{display:none}#shk .track{height:2px}
- #shk .btns{gap:2px}#shk #shk-prev{display:none}#shk .btns .pp{width:40px;height:40px;background:none}#shk .btns .pp svg{fill:var(--ink)}
+ /* ミニプレーヤー（浮いてるカプセル） */
+ #shk .bar{position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:6px;height:64px;padding:0 8px 0 8px;border:.5px solid var(--line);border-radius:18px;background:var(--glass);box-shadow:0 10px 30px #0006}
+ #shk .now{flex:1;gap:11px}#shk .now img{width:46px;height:46px;border-radius:8px}#shk .now .m div{font-size:14.5px}#shk .now .m div+div{font-size:12.5px}
+ #shk .ctr{flex:none;gap:0}
+ #shk .prog{position:absolute;left:16px;right:16px;bottom:0;width:auto;max-width:none}#shk .prog span{display:none}#shk .track{height:2px;background:transparent}
+ #shk .btns{gap:0}#shk #shk-prev{display:none}
+ #shk .btns button{width:42px;height:42px}#shk .btns svg{width:26px;height:26px}
+ #shk .btns .pp{width:42px;height:42px;background:none;box-shadow:none}#shk .btns .pp:hover{background:none}#shk .btns .pp svg{fill:var(--ink);width:26px;height:26px}
  #shk .rt{display:none}
  #shk .np{display:none}
- #shk.sheet .np{display:flex;position:fixed;inset:0;bottom:auto;height:calc(100% - 252px - env(safe-area-inset-bottom) - env(safe-area-inset-bottom));overflow:auto;z-index:2;border:0;padding:calc(10px + env(safe-area-inset-top)) 24px 10px;background:var(--panel)}
- #shk.sheet .sheetx{display:block;align-self:center;font-size:26px;color:var(--sub);height:32px;margin-bottom:6px}
- #shk.sheet .np .big{width:min(100%,46vh);align-self:center}
- #shk.sheet .main{visibility:hidden}
- #shk.sheet .bar{flex-direction:column;align-items:stretch;margin:0;border-radius:0;background:var(--panel);box-shadow:none;padding:6px 24px 10px;height:190px;justify-content:center;gap:12px;position:relative;z-index:3}
+ #shk .tmchip{top:calc(10px + env(safe-area-inset-top));right:14px;height:30px;font-size:12.5px}
+ #shk .toast{top:calc(12px + env(safe-area-inset-top))}
+ /* フルスクリーン再生画面 */
+ #shk.sheet .sheetbg{display:block;position:fixed;inset:0;z-index:7;background:#111;overflow:hidden;animation:shkUp .35s cubic-bezier(.2,.8,.2,1)}
+ #shk.sheet .sheetbg::before{content:"";position:absolute;inset:-25%;background:var(--art) center/cover no-repeat;filter:blur(60px) saturate(1.8) brightness(.62);transform:scale(1.15);animation:shkDrift 18s ease-in-out infinite alternate}
+ @keyframes shkDrift{to{transform:scale(1.35) rotate(8deg)}}
+ @keyframes shkUp{from{transform:translateY(100%)}to{transform:none}}
+ #shk.sheet .np{display:flex;position:fixed;left:0;right:0;top:0;bottom:calc(196px + env(safe-area-inset-bottom));z-index:8;background:none;border:0;padding:calc(6px + env(safe-area-inset-top)) 26px 4px;color:#fff;overflow:auto;animation:shkUp .35s cubic-bezier(.2,.8,.2,1)}
+ #shk.sheet .np::before,#shk.sheet .np::after{display:none}
+ #shk.sheet .sheetx{display:flex;align-self:center;justify-content:center;width:60px;height:30px;margin-bottom:10px;color:#ffffffb0}
+ #shk.sheet .sheetx svg{width:30px;height:30px}
+ #shk.sheet .np .big{width:min(100%,44vh);align-self:center;border-radius:14px;box-shadow:0 26px 60px #000a}
+ #shk.sheet .np .t{color:#fff;font-size:22px;margin-top:24px}
+ #shk.sheet .np .a{color:#ffffffa6;font-size:18px}
+ #shk.sheet .tag{background:#ffffff26;color:#fff}
+ #shk.sheet .map{background:#ffffff2e}#shk.sheet .map i{background:#ffffff40}#shk.sheet .map i.sel{background:#fff;box-shadow:0 0 12px #fff8}#shk.sheet .map b{background:#fff;box-shadow:none}
+ #shk.sheet .maplab{color:#ffffff88}
+ #shk.sheet .dig .pill{background:#ffffff2e;color:#fff;box-shadow:none}#shk.sheet .dig .pill:first-child{background:#fff;color:#141416}
+ #shk.sheet .lyr .l1{color:#fff;font-size:22px}#shk.sheet .lyr .l0,#shk.sheet .lyr .l2{color:#ffffff99}
+ #shk.sheet .np h3{color:#ffffff99}#shk.sheet .q .m div+div,#shk.sheet .q .w{color:#ffffff88}#shk.sheet .empty{color:#ffffff88}
+ #shk.sheet .bar{left:0;right:0;bottom:0;height:calc(196px + env(safe-area-inset-bottom));z-index:9;flex-direction:column;align-items:stretch;justify-content:center;gap:14px;padding:4px 26px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;animation:shkUp .35s cubic-bezier(.2,.8,.2,1)}
  #shk.sheet .now{display:none}
- #shk.sheet .ctr{align-items:stretch;gap:12px}#shk.sheet .prog{position:static;width:100%}#shk.sheet .prog span{display:inline}#shk.sheet .track{height:4px}
- #shk.sheet .btns{justify-content:center;gap:34px}#shk.sheet #shk-prev{display:flex}#shk.sheet .btns .pp{width:62px;height:62px;background:var(--ink)}#shk.sheet .btns .pp svg{fill:var(--bg)}
+ #shk.sheet .ctr{align-items:stretch;gap:14px;flex-direction:column-reverse}
+ #shk.sheet .prog{position:static;width:100%;color:#ffffffa0}#shk.sheet .prog span{display:inline}#shk.sheet .track{height:5px;background:#ffffff40}#shk.sheet .track i{background:#fff}
+ #shk.sheet .btns{justify-content:space-evenly;gap:0}#shk.sheet #shk-prev{display:flex}
+ #shk.sheet .btns button{width:64px;height:64px}#shk.sheet .btns svg{fill:#fff;width:38px;height:38px}
+ #shk.sheet .btns .pp svg{width:46px;height:46px;fill:#fff}
  #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
- #shk.sheet .seg button{padding:0 9px}
- #shk .toast{top:calc(14px + env(safe-area-inset-top))}
- #shk .tmchip{top:calc(8px + env(safe-area-inset-top));right:12px;height:28px;font-size:12px}
- #shk .tmclk{font-size:54px}
- #shk.sheet .lyr .l1{font-size:20px}
+ #shk.sheet .seg{background:#ffffff26}#shk.sheet .seg button{color:#ffffffb0;padding:0 11px}#shk.sheet .seg button.on{background:#ffffff40;color:#fff;box-shadow:none}
+ #shk.sheet .mtabs,#shk.sheet .tmchip{display:none}
+ #shk.sheet .main{visibility:hidden}
 }
 `;
 const ICON = {
+  shuffle: '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.2c-1.4 0-2.2.6-3.1 2l-.6.9-1.2-1.8.3-.5C11.4 6.7 12.7 6 14.8 6H17V3zM3 6h3.2c2.1 0 3.4.7 4.6 2.6l2.4 3.8c.9 1.4 1.7 2 3.1 2H17v-3l4 4-4 4v-3h-.7c-2.1 0-3.4-.7-4.6-2.6l-2.4-3.8C8.4 8.6 7.6 8 6.2 8H3V6zm0 10h3.2c1.4 0 2.2-.6 3.1-2l.6-.9 1.2 1.8-.3.5C9.6 17.3 8.3 18 6.2 18H3v-2z"/></svg>',
+  heart: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 20.5c-.3 0-.6-.1-.8-.3C6.4 16.4 3 13.4 3 9.3 3 6.4 5.2 4.2 8 4.2c1.6 0 3.1.8 4 2 .9-1.2 2.4-2 4-2 2.8 0 5 2.2 5 5.1 0 4.1-3.4 7.1-8.2 10.9-.2.2-.5.3-.8.3zM8 6.2c-1.7 0-3 1.3-3 3.1 0 3 2.7 5.6 7 9 4.3-3.4 7-6 7-9 0-1.8-1.3-3.1-3-3.1-1.3 0-2.4.8-2.9 2-.2.4-.6.6-1.1.6s-.9-.2-1.1-.6C10.4 7 9.3 6.2 8 6.2z"/></svg>',
+  heartF: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 20.5c-.3 0-.6-.1-.8-.3C6.4 16.4 3 13.4 3 9.3 3 6.4 5.2 4.2 8 4.2c1.6 0 3.1.8 4 2 .9-1.2 2.4-2 4-2 2.8 0 5 2.2 5 5.1 0 4.1-3.4 7.1-8.2 10.9-.2.2-.5.3-.8.3z"/></svg>',
+  search: '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6a1 1 0 01-1.4 1.4l-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>',
+  find: '<svg width="20" height="20" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="3" width="8" height="8" rx="2.2"/><rect x="3" y="13" width="8" height="8" rx="2.2"/><rect x="13" y="13" width="8" height="8" rx="2.2"/></svg>',
+  note: '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M19 3.5v11.3a3.3 3.3 0 11-2-3V7.6l-7 1.6v7.6a3.3 3.3 0 11-2-3V6.6c0-.5.3-.9.8-1l9-2.1c.6-.1 1.2.3 1.2 1z"/></svg>',
+  lib: '<svg width="20" height="20" viewBox="0 0 24 24"><rect x="3" y="3" width="3" height="18" rx="1.2"/><rect x="8.5" y="3" width="3" height="18" rx="1.2"/><path d="M14.4 4.6l2.8-1c.6-.2 1.3.1 1.5.7l4.1 14.8c.2.6-.1 1.3-.7 1.5l-2.8 1c-.6.2-1.3-.1-1.5-.7L13.7 6.1c-.2-.6.1-1.3.7-1.5z"/></svg>',
+  artist: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3a4.5 4.5 0 110 9 4.5 4.5 0 010-9zm0 11c4.4 0 8 2.2 8 5v.8c0 .7-.5 1.2-1.2 1.2H5.2C4.5 21 4 20.5 4 19.8V19c0-2.8 3.6-5 8-5z"/></svg>',
+  timer: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 1.5h6a1 1 0 010 2h-2v1.6a8.5 8.5 0 11-2 0V3.5H9a1 1 0 010-2zm3 5.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zm0 2a1 1 0 011 1v3.6l2.2 2.2a1 1 0 01-1.4 1.4l-2.5-2.5a1 1 0 01-.3-.7V10a1 1 0 011-1z"/></svg>',
+  hist: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3a9 9 0 11-8.5 12 1 1 0 011.9-.6A7 7 0 105 9.2V10h1.5a.8.8 0 01.6 1.3l-2.5 3a.8.8 0 01-1.2 0l-2.5-3A.8.8 0 011.5 10H3A9 9 0 0112 3zm0 4a1 1 0 011 1v3.6l2.2 2.2a1 1 0 01-1.4 1.4l-2.5-2.5a1 1 0 01-.3-.7V8a1 1 0 011-1z"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M6.3 6.3a1 1 0 011.4 0L12 10.6l4.3-4.3a1 1 0 111.4 1.4L13.4 12l4.3 4.3a1 1 0 01-1.4 1.4L12 13.4l-4.3 4.3a1 1 0 01-1.4-1.4l4.3-4.3-4.3-4.3a1 1 0 010-1.4z"/></svg>',
+  down: '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M4.3 9.3a1 1 0 011.4-.1L12 14.2l6.3-5a1 1 0 011.2 1.6l-7 5.5a1 1 0 01-1.2 0l-7-5.5a1 1 0 01-.1-1.5z"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 24 24"><path d="M20.3 5.3a1 1 0 010 1.4l-10.5 10.5a1 1 0 01-1.4 0L3.7 12.5a1 1 0 011.4-1.4l4 4 9.8-9.8a1 1 0 011.4 0z"/></svg>',
+  sparkle: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.5 10.5l6.3-2.2zM19 15l1 2.6 2.6 1-2.6 1L19 22l-1-2.4-2.6-1 2.6-1z"/></svg>',
   play: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M7 4.5v15c0 .8.9 1.3 1.6.9l12.2-7.5c.6-.4.6-1.3 0-1.7L8.6 3.6C7.9 3.2 7 3.7 7 4.5z"/></svg>',
   pause: '<svg width="20" height="20" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
   next: '<svg width="24" height="20" viewBox="0 0 32 24"><path d="M2 5v14c0 .8.9 1.2 1.5.8L14 13.1V19c0 .8.9 1.2 1.5.8l11-7c.6-.4.6-1.2 0-1.6l-11-7C14.9 3.8 14 4.2 14 5v5.9L3.5 4.2C2.9 3.8 2 4.2 2 5z"/></svg>',
@@ -643,33 +721,34 @@ const ICON = {
 const UI = {};
 (function buildUI() {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
-  const open = document.createElement('button'); open.id = 'shk-open'; open.textContent = '⤮ 試聴機'; document.body.append(open);
+  const open = document.createElement('button'); open.id = 'shk-open'; open.innerHTML = ICON.shuffle + '<span>試聴機</span>'; document.body.append(open);
   const root = document.createElement('div'); root.id = 'shk'; root.hidden = true;
   root.innerHTML = `
   <aside class="side">
-    <div class="brand"><i></i>シャッフル試聴機</div>
-    <label class="sbox"><span style="color:var(--sub)">⌕</span><input id="shk-q" placeholder="検索（全楽曲）"></label>
-    <button class="nav on" data-view="find"><span class="ic">◎</span>見つける</button>
-    <button class="nav" data-view="search"><span class="ic">⌕</span>検索結果</button>
+    <div class="brand"><i>${ICON.note}</i>シャッフル試聴機</div>
+    <label class="sbox">${ICON.search}<input id="shk-q" placeholder="検索（全楽曲）"></label>
+    <button class="nav on" data-view="find"><span class="ic">${ICON.find}</span>見つける</button>
+    <button class="nav" data-view="search"><span class="ic">${ICON.search}</span>検索結果</button>
     <div class="sideh">ライブラリ</div>
-    <button class="nav" data-view="added"><span class="ic">♥</span>追加した曲<span class="ct" id="shk-ca"></span></button>
-    <button class="nav" data-view="artists"><span class="ic">★</span>アーティスト図鑑<span class="ct" id="shk-cr"></span></button>
-    <button class="nav" data-view="timer"><span class="ic">⏱</span>勉強タイマー</button>
-    <button class="nav" data-view="hist"><span class="ic">↺</span>履歴<span class="ct" id="shk-ch"></span></button>
+    <button class="nav" data-view="added"><span class="ic">${ICON.heartF}</span>追加した曲<span class="ct" id="shk-ca"></span></button>
+    <button class="nav" data-view="artists"><span class="ic">${ICON.artist}</span>アーティスト図鑑<span class="ct" id="shk-cr"></span></button>
+    <button class="nav" data-view="timer"><span class="ic">${ICON.timer}</span>勉強タイマー</button>
+    <button class="nav" data-view="hist"><span class="ic">${ICON.hist}</span>履歴<span class="ct" id="shk-ch"></span></button>
     <div class="keys"><b>Space</b>再生/停止<br><b>→</b>次 <b>←</b>前の曲<br><b>L</b>プレイリストに追加<br><b>R</b>サビ頭から <b>D</b>この人をもっと<br><b>F</b>初めての曲だけ ON/OFF<br><b>1</b>〜<b>5</b>長さ切替<br><b>↑↓</b>音量 <b>/</b>検索 <b>Esc</b>閉じる</div>
   </aside>
   <main class="main" id="shk-main"></main>
   <section class="np" id="shk-np"></section>
   <footer class="bar">
-    <div class="now"><img id="shk-nart" alt=""><div class="m"><div id="shk-nt">—</div><div id="shk-na"></div></div><button class="lk" id="shk-lk" title="プレイリストに追加 (L)">♡</button></div>
+    <div class="now"><img id="shk-nart" alt=""><div class="m"><div id="shk-nt">—</div><div id="shk-na"></div></div><button class="lk" id="shk-lk" title="プレイリストに追加 (L)">${ICON.heart}</button></div>
     <div class="ctr">
       <div class="btns"><button id="shk-prev" title="前の曲 (←)">${ICON.prev}</button><button class="pp" id="shk-pp" title="再生/停止 (Space)">${ICON.play}</button><button id="shk-next" title="次 (→)">${ICON.next}</button></div>
       <div class="prog"><span id="shk-c">0:00</span><div class="track" id="shk-track"><i id="shk-pg"></i></div><span id="shk-d">0:00</span></div>
     </div>
-    <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">✕</button></div>
+    <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">${ICON.x}</button></div>
   </footer>
   <button class="tmchip" id="shk-tm" hidden></button>
-  <nav class="mtabs"><button class="nav on" data-view="find"><b>◎</b>見つける</button><button class="nav" data-view="search"><b>⌕</b>検索</button><button class="nav" data-view="added"><b>♥</b>追加</button><button class="nav" data-view="artists"><b>★</b>図鑑</button><button class="nav" data-view="hist"><b>↺</b>履歴</button></nav>
+  <div class="sheetbg"></div>
+  <nav class="mtabs"><button class="nav on" data-view="find">${ICON.find}見つける</button><button class="nav" data-view="search">${ICON.search}検索</button><button class="nav" data-view="added">${ICON.heartF}追加</button><button class="nav" data-view="artists">${ICON.artist}図鑑</button><button class="nav" data-view="timer">${ICON.timer}タイマー</button></nav>
   <div class="toast" id="shk-toast"></div>`;
   document.body.append(root);
   const $ = id => root.querySelector('#shk-' + id);
@@ -688,13 +767,13 @@ const UI = {};
       if (view === 'find') { const y = $('main').scrollTop; render(); $('main').scrollTop = y; }
     } catch (e) {}
   };
-  const artTile = (o, cls, extra) => `<button class="tile ${cls}" ${extra} style="background:#333 url('${esc(art(o, 400))}') center/cover"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">✓</span></button>`;
+  const artTile = (o, cls, extra) => `<button class="tile ${cls}" ${extra} style="background:#333 url('${esc(art(o, 400))}') center/cover"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${cls === 'stn' ? ICON.play : ICON.check}</span></button>`;
   const recsHTML = () => (recs.stations.length ? `<h2>あなたのステーション</h2><div class="grid">${recs.stations.map(o => artTile(o, 'stn', `data-stn="${esc(o.id)}" data-n="${esc(o.n)}"`)).join('')}</div>` : '') +
     (recs.playlists.length ? `<h2>あなたにおすすめ</h2><div class="grid">${recs.playlists.map(o => artTile(o, st.sel.has('pl|' + o.id) ? 'on' : '', `data-k="${esc('pl|' + o.id)}"`)).join('')}</div>` : '');
 
   UI.toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(UI.toast.t); UI.toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
-  UI.setPlaying = v => { $('pp').innerHTML = v ? ICON.pause : ICON.play; };
-  UI.likeState = () => { const on = !!(P.cur && st.added[P.cur.id]); $('lk').textContent = on ? '♥' : '♡'; $('lk').classList.toggle('on', on); };
+  UI.setPlaying = v => { $('pp').innerHTML = v ? ICON.pause : ICON.play; root.classList.toggle('paused', !v); };
+  UI.likeState = () => { const on = !!(P.cur && st.added[P.cur.id]); $('lk').innerHTML = on ? ICON.heartF : ICON.heart; $('lk').classList.toggle('on', on); };
   UI.counts = () => { $('ca').textContent = Object.keys(st.added).length || ''; $('ch').textContent = st.hist.length || ''; const ar = new Set(Object.keys(st.added).map(id => st.sart[id]?.[0]).filter(Boolean)); $('cr').textContent = ar.size || ''; };
 
   function drawSeg() { $('seg').innerHTML = MODES.map(([v, l], i) => `<button data-m="${v}" class="${String(v) === String(st.mode) ? 'on' : ''}" title="${i + 1}">${l}</button>`).join(''); }
@@ -705,7 +784,7 @@ const UI = {};
   $('vol').oninput = e => { st.vol = +e.target.value; LS.set('vol', st.vol); setVol(st.vol); };
 
   // ---- 中央 ----
-  const rowsHTML = (arr, kind) => arr.length ? `<table>${arr.map((s, i) => `<tr class="r${P.cur?.id === s.id ? ' cur' : ''}" data-i="${i}" data-k="${kind}"><td class="art"><img src="${esc(art(s, 80))}" loading="lazy" alt=""></td><td class="t">${esc(s.n)}</td><td class="a">${esc(s.a)}</td><td class="x">${kind === 'hist' ? esc(new Date(s.t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''}</td><td class="b"><button class="ib" data-act="play" title="サビを再生">▶</button><button class="ib${st.added[s.id] ? '' : ' off'}" data-act="add" title="プレイリストに追加">${st.added[s.id] ? '♥' : '♡'}</button></td></tr>`).join('')}</table>` : `<div class="empty">${kind === 'search' ? '左上の検索窓から探せる' : 'まだ何もない'}</div>`;
+  const rowsHTML = (arr, kind) => arr.length ? `<table>${arr.map((s, i) => `<tr class="r${P.cur?.id === s.id ? ' cur' : ''}" data-i="${i}" data-k="${kind}"><td class="art"><img src="${esc(art(s, 80))}" loading="lazy" alt=""></td><td class="t">${esc(s.n)}</td><td class="a">${esc(s.a)}</td><td class="x">${kind === 'hist' ? esc(new Date(s.t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''}</td><td class="b"><button class="ib" data-act="play" title="サビを再生">${ICON.play}</button><button class="ib${st.added[s.id] ? '' : ' off'}" data-act="add" title="プレイリストに追加">${st.added[s.id] ? ICON.heartF : ICON.heart}</button></td></tr>`).join('')}</table>` : `<div class="empty">${kind === 'search' ? '左上の検索窓から探せる' : 'まだ何もない'}</div>`;
   const addedArr = () => Object.entries(st.added).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.t || 0) - (a.t || 0));
   function listOf(kind) { return kind === 'search' ? searchRes : kind === 'added' ? addedArr() : kind === 'hist' ? st.hist : kind === 'aliked' ? aLiked : []; }
   function render() {
@@ -713,13 +792,13 @@ const UI = {};
     root.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', n.dataset.view === (view === 'artist' ? 'artists' : view)));
     UI.counts();
     if (view === 'find') {
-      m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>⤮ シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">✦ 初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button><button class="pill ghost" id="shk-totimer">⏱ 勉強タイマー</button></h1>` +
-        recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
+      m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>${ICON.shuffle}シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">${ICON.sparkle}初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button><button class="pill ghost" id="shk-totimer">${ICON.timer}勉強タイマー</button></h1>` +
+        recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">${ICON.check}</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
-      m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? '<button class="pill" id="shk-ss">⤮ シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>' : ''}</h1>` + rowsHTML(searchRes, 'search');
+      m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? `<button class="pill" id="shk-ss">${ICON.shuffle}シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>` : ''}</h1>` + rowsHTML(searchRes, 'search');
     } else if (view === 'added') {
       const a = addedArr();
-      m.innerHTML = `<h1>追加した曲 ${a.length ? '<button class="pill" id="shk-as">⤮ シャッフル</button>' : ''}</h1><div class="imp"><input id="shk-imp" placeholder="スマホ版の「PCに送る」で出たコードを貼る"><button class="pill ghost" id="shk-impb">取り込む</button></div>` + rowsHTML(a, 'added');
+      m.innerHTML = `<h1>追加した曲 ${a.length ? `<button class="pill" id="shk-as">${ICON.shuffle}シャッフル</button>` : ''}</h1><div class="imp"><input id="shk-imp" placeholder="スマホ版の「PCに送る」で出たコードを貼る"><button class="pill ghost" id="shk-impb">取り込む</button></div>` + rowsHTML(a, 'added');
     } else if (view === 'hist') {
       m.innerHTML = `<h1>履歴 ${st.hist.length ? '<button class="pill ghost" id="shk-hc">消去</button>' : ''}</h1>` + rowsHTML(st.hist, 'hist');
     } else if (view === 'artists') renderArtists();
@@ -732,7 +811,7 @@ const UI = {};
     const seg = (id, vals, cur) => `<div class="seg big" data-tset="${id}">${vals.map(v => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${v}分</button>`).join('')}</div>`;
     m.innerHTML = `<h1>勉強タイマー</h1>
       <div class="tmcard"><div class="tmph" id="shk-tph"></div><div class="tmclk" id="shk-tclk"></div>
-      <div class="tmbtns">${t.phase ? '<button class="pill" id="shk-tskip">次へ進む</button><button class="pill ghost" id="shk-tstop">やめる</button>' : '<button class="pill" id="shk-tgo">▶ 勉強スタート</button>'}</div></div>
+      <div class="tmbtns">${t.phase ? '<button class="pill" id="shk-tskip">次へ進む</button><button class="pill ghost" id="shk-tstop">やめる</button>' : `<button class="pill" id="shk-tgo">${ICON.play}勉強スタート</button>`}</div></div>
       <div class="exam">共通テストまで あと <b>${examDays()}</b> 日</div>
       <h2>勉強する時間</h2>${seg('study', [15, 25, 50], t.study)}
       <h2>休憩する時間</h2>${seg('brk', [5, 10], t.brk)}
@@ -747,9 +826,10 @@ const UI = {};
   UI.timerTick = () => {
     const t = st.tm, chip = $('tm');
     const left = Math.max(0, t.end - Date.now()), mm = String(Math.floor(left / 60000)).padStart(2, '0'), ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
-    if (t.phase) { chip.hidden = false; chip.textContent = `${t.phase === 'study' ? '勉強' : '休憩'} ${mm}:${ss}`; chip.classList.toggle('brk', t.phase === 'break'); }
+    if (t.phase) { chip.hidden = false; chip.innerHTML = `${ICON.timer}${t.phase === 'study' ? '勉強' : '休憩'} ${mm}:${ss}`; chip.classList.toggle('brk', t.phase === 'break'); }
     else chip.hidden = true;
     const ph = root.querySelector('#shk-tph'), clk = root.querySelector('#shk-tclk');
+    const card = root.querySelector('.tmcard'); if (card) card.classList.toggle('brk', t.phase === 'break');
     if (ph) { ph.textContent = t.phase === 'study' ? '勉強中' : t.phase === 'break' ? '休憩中・サビタイム' : '準備OK'; clk.textContent = t.phase ? `${mm}:${ss}` : `${String(t.study).padStart(2, '0')}:00`; }
   };
   function artistGroups() {
@@ -773,7 +853,7 @@ const UI = {};
   async function renderArtist() {
     const m = $('main'), a = curA, tok = ++artTok;
     aLiked = Object.entries(st.added).filter(([id]) => st.sart[id]?.[0] === a.id).map(([id, v]) => ({ id, ...v }));
-    const head = (info) => `<div class="ahead"><div class="aimg big" style="background-image:url('${esc(art(info || a, 400))}')"></div><div><div class="lv">${aLiked.length ? esc(level(aLiked.length)) + ' ・ ♥' + aLiked.length : 'まだ ♥ なし'}</div><h1 style="margin:4px 0 12px">${esc(a.n)}</h1><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pill" id="shk-adig">⤮ サビで聴く</button><button class="pill ghost" id="shk-asim">似たアーティストを聴く</button><button class="pill ghost" id="shk-ast">ステーション</button></div></div></div>`;
+    const head = (info) => `<div class="ahead"><div class="aimg big" style="background-image:url('${esc(art(info || a, 400))}')"></div><div><div class="lv">${aLiked.length ? esc(level(aLiked.length)) + ' ・ ♥' + aLiked.length : 'まだ ♥ なし'}</div><h1 style="margin:4px 0 12px">${esc(a.n)}</h1><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pill" id="shk-adig">${ICON.shuffle}サビで聴く</button><button class="pill ghost" id="shk-asim">似たアーティストを聴く</button><button class="pill ghost" id="shk-ast">ステーション</button></div></div></div>`;
     m.innerHTML = head(null) + '<div class="empty">読み込み中…</div>';
     const [info, sims] = await Promise.all([artistInfo(a.id), similarArtists(a.id)]);
     if (tok !== artTok || view !== 'artist') return;
@@ -854,6 +934,7 @@ const UI = {};
 
   // ---- 右パネル ----
   UI.nowPlaying = (s, seg) => {
+    root.style.setProperty('--art', s.art ? `url("${art(s, 600).replace(/"/g, '')}")` : 'none');
     $('nart').src = art(s, 120); $('nt').textContent = s.n; $('na').textContent = s.a; UI.likeState();
     const np = $('np');
     const dur = s.dur || mk?.currentPlaybackDuration || 0;
@@ -868,7 +949,7 @@ const UI = {};
       tag = `<span class="tag">サビ ${fmt(seg.start)} 〜 ${fmt(seg.start + len)}</span>`;
       if (dur) map = `<div class="map" id="shk-map">${(seg.sections || []).filter(x => x.ch).map(x => `<i style="left:${x.b / dur * 100}%;width:${(x.e - x.b) / dur * 100}%"></i>`).join('')}<i class="sel" style="left:${seg.start / dur * 100}%;width:${len / dur * 100}%"></i><b id="shk-ph" style="left:${seg.start / dur * 100}%"></b></div><div class="maplab"><span>0:00</span><span>サビの位置</span><span>${fmt(dur)}</span></div>`;
     }
-    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">⌄</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><div class="lyr" id="shk-lyr"></div><h3>次に再生</h3><div id="shk-qu"></div>`;
+    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">${ICON.down}</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><div class="lyr" id="shk-lyr"></div><h3>次に再生</h3><div id="shk-qu"></div>`;
     lyrIdx = -2; UI.lyrics();
     if (seg && seg.how !== 'preview' && !lyrMem[s.id]) fetchLyrics(s.id).then(() => { if (P.cur === s) { lyrIdx = -2; UI.lyrics(); } });
     UI.queue(); UI.refreshList('hist');
