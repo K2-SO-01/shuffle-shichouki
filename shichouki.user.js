@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.7.1
+// @version      1.7.2
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -546,6 +546,7 @@ const CSS = `
 #shk .empty{color:var(--sub);padding:44px 0;text-align:center}
 /* 再生中パネル */
 #shk .np{grid-row:1;grid-column:3;position:relative;background:var(--panel);border-left:.5px solid var(--line);padding:26px 24px;overflow:auto;display:flex;flex-direction:column;isolation:isolate}
+#shk .np>*{flex:none}
 #shk .np::before{content:"";position:absolute;inset:-60px;background:var(--art) center/cover no-repeat;filter:blur(70px) saturate(1.7);opacity:.55;z-index:-1;transition:background-image .6s}
 #shk .np::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,var(--panel) 85%);z-index:-1}
 #shk .np .big{width:100%;aspect-ratio:1;border-radius:12px;background:var(--card) center/cover;box-shadow:0 22px 50px #0008,0 0 0 .5px #ffffff15;flex:none;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
