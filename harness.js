@@ -20,7 +20,7 @@ const mk=window.mkMock={isAuthorized:false,_v:1,get volume(){return this._v},set
  setQueue(q){LOG.push('setQueue '+(q.song||q.station||'songs')); const id=q.song; if(CTL.hangIds.has(id)) return new Promise(()=>{});
   return new Promise((res,rej)=>setTimeout(()=>{ if(CTL.failIds.has(id)) return rej(new Error('drm')); t=q.startTime||0; playing=!!q.startPlaying || !!q.station;
    const cid=id||String(700000+Math.floor(Math.random()*1e5)); this.nowPlayingItem={id:cid,title:'S'+cid,artistName:'x',attributes:{playParams:{catalogId:cid}},playbackDuration:200000}; fire('nowPlayingItemDidChange'); res();},CTL.qDelay));},
- play(){playing=true;return Promise.resolve()}, pause(){playing=false}, seekToTime(x){t=x;return Promise.resolve()},
+ playLater(q){LOG.push('playLater '+q.song);return new Promise(r=>setTimeout(r,200))}, play(){playing=true;return Promise.resolve()}, pause(){playing=false}, seekToTime(x){t=x;return Promise.resolve()},
  skipToNextItem(){LOG.push('skip');return new Promise(r=>setTimeout(()=>{const cid=String(700000+Math.floor(Math.random()*1e5)); this.nowPlayingItem={id:cid,title:'ST'+cid,artistName:'y',attributes:{playParams:{catalogId:cid}},playbackDuration:200000}; t=0; fire('nowPlayingItemDidChange'); r();},CTL.qDelay))}, skipToPreviousItem(){return Promise.resolve()}};
 setInterval(()=>{if(playing)t+=0.25*(window.SPEED||1)},250);
 window.MusicKit={getInstance:()=>mk,PlaybackStates:{}};
