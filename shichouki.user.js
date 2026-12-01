@@ -1,18 +1,19 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.2.3
+// @version      1.2.4
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
 // @run-at       document-idle
+// @noframes
 // @updateURL    https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // @downloadURL  https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // ==/UserScript==
 
 (function () {
 'use strict';
-if (window.__shk) return; window.__shk = true;
+if (window.top !== window || window.__shk) return; window.__shk = true;
 
 const API = 'https://amp-api.music.apple.com';
 const PL_NAME = 'シャッフルで見つけた曲';
