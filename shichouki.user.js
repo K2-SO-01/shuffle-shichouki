@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.4.1
+// @version      2.4.2
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -19,7 +19,7 @@ if (window.top !== window || window.__shk) return; window.__shk = true;
 const API = 'https://amp-api.music.apple.com';
 const PL_NAME = 'シャッフルで見つけた曲';
 const SF = 'jp';
-const VER = '2.4.1';
+const VER = '2.4.2';
 
 /* ---------------- データソース ---------------- */
 const SRC = [
@@ -289,9 +289,11 @@ function tasteAdd(s, w) {
 const tasteW = (s, k = 0.3) => Math.max(0.25, Math.min(6, Math.exp(k * ((st.taste.a[primA(s.a)] || 0) + 0.7 * (st.taste.g[s.gn] || 0)))));
 
 /* ---------------- シャッフルの好み設定 ---------------- */
-const CFG_DEF = { phrase: true, fade: 's', year: 'all', taste: 1, noRep: true, lyrOnly: false, noEx: false, top: 0 };
+const CFG_DEF = { phrase: true, fade: 'off', year: 'all', taste: 1, noRep: true, lyrOnly: false, noEx: false, top: 0 };
 st.cfg = Object.assign({}, CFG_DEF, LS.get('cfg', {}));
 const saveCfg = () => LS.set('cfg', st.cfg);
+// v2.4.2: 曲間のつなぎは「すぐ次へ」を優先するので、フェードは一度オフに戻す（あとで自分で付け直せる）
+if (LS.get('cfgv', 0) < 2) { st.cfg.fade = 'off'; saveCfg(); LS.set('cfgv', 2); }
 const FADE = { off: [0, 0], s: [0.9, 0.6], l: [2.2, 1.4], tape: [1.1, 0.6] };   // [フェードアウト秒, フェードイン秒]
 // iPhone は音量を動かせない（Safari の決まり）ので、終わり方は「テープが止まるように減速」で代用する
 const tapeMode = () => st.cfg.fade === 'tape' || (st.cfg.fade !== 'off' && isIOS);
