@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.8.0
+// @version      1.9.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -584,6 +584,17 @@ const CSS = `
 #shk .lyr .l1{font-size:22px;font-weight:800;margin:6px 0;white-space:normal;line-height:1.3;letter-spacing:-.3px;animation:shkLy .35s ease}
 @keyframes shkLy{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #shk .sheetx,#shk .sheetbg{display:none}
+#shk .qp{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:#ffffffeb;color:#141416;display:grid;place-items:center;opacity:0;transform:scale(.85);transition:.15s;box-shadow:0 4px 12px #0005}
+#shk .qp svg{width:15px;height:15px;margin-left:2px}
+#shk .tile:hover .qp{opacity:1;transform:none}#shk .qp:hover{transform:scale(1.08)!important}
+#shk .tile .nm{padding-right:40px}
+#shk .tray{position:fixed;left:240px;right:360px;bottom:104px;margin:0 auto;width:max-content;max-width:calc(100% - 640px);z-index:6;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:24px;background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);border:.5px solid var(--line);box-shadow:0 12px 34px #0007;animation:shkTray .25s cubic-bezier(.2,.8,.2,1)}
+#shk .tray[hidden]{display:none}
+@keyframes shkTray{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#shk .tray .tn{display:flex;align-items:center;gap:8px;min-width:0;max-width:420px}
+#shk .tray .tn b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;display:grid;place-items:center}
+#shk .tray .tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);font-size:13px}
+#shk.busy .tray .pill:last-child,#shk.busy #shk-go{opacity:.5;pointer-events:none}
 /* 再生バー */
 #shk .bar{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:20px;padding:0 22px;border-top:.5px solid var(--line);background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);z-index:3}
 #shk .now{display:flex;align-items:center;gap:13px}
@@ -637,7 +648,7 @@ const CSS = `
 #shk .tsel{height:40px;min-width:260px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
 #shk .hint{color:var(--sub)}
 #shk .mtabs,#shk .msearch{display:none}
-@media (max-width:1180px){#shk{grid-template-columns:230px minmax(0,1fr)}#shk .np{display:none}#shk .tmchip{right:18px}}
+@media (max-width:1180px){#shk{grid-template-columns:230px minmax(0,1fr)}#shk .np{display:none}#shk .tmchip{right:18px}#shk .tray{right:0;left:230px;max-width:calc(100% - 270px)}}
 @media (max-width:860px){#shk .bar{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#shk .rt{display:none}}
 /* ---------- スマホ ---------- */
 @media (max-width:760px){
@@ -653,6 +664,10 @@ const CSS = `
  #shk .tile{font-size:15px;padding:12px;border-radius:12px}
  #shk .tile:hover{transform:none}
  #shk .tile.stn .ck{opacity:1;transform:none;width:30px;height:30px}
+ #shk .qp{opacity:.92;transform:none;width:30px;height:30px;right:8px;bottom:8px}
+ #shk .tray{left:10px;right:10px;bottom:calc(142px + env(safe-area-inset-bottom));max-width:none;width:auto;padding:7px 7px 7px 14px}
+ #shk .tray .tn{flex:1}
+ #shk.sheet .tray{display:none}
  #shk .agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
  #shk .acard{padding:4px}#shk .an{font-size:13px}
  #shk .ahead{flex-direction:column;align-items:flex-start;gap:16px}#shk .aimg.big{width:150px}#shk .ahead h1{font-size:32px}
@@ -760,6 +775,7 @@ const UI = {};
     <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">${ICON.x}</button></div>
   </footer>
   <button class="tmchip" id="shk-tm" hidden></button>
+  <div class="tray" id="shk-tray" hidden><div class="tn" id="shk-trayn"></div><button class="pill ghost" id="shk-clr2">解除</button><button class="pill" id="shk-go2">${ICON.shuffle}シャッフル</button></div>
   <div class="sheetbg"></div>
   <nav class="mtabs"><button class="nav on" data-view="find">${ICON.find}見つける</button><button class="nav" data-view="search">${ICON.search}検索</button><button class="nav" data-view="added">${ICON.heartF}追加</button><button class="nav" data-view="artists">${ICON.artist}図鑑</button><button class="nav" data-view="timer">${ICON.timer}タイマー</button></nav>
   <div class="toast" id="shk-toast"></div>`;
@@ -802,7 +818,7 @@ const UI = {};
     else if (o.mosaic.length >= 4) bg = o.mosaic.slice(0, 4).map((u, i) => `url('${esc(u.replace('{w}', 200).replace('{h}', 200))}') ${i % 2 ? '100%' : '0'} ${i > 1 ? '100%' : '0'}/50.5% 50.5% no-repeat`).join(',') + ',#333';
     else if (o.mosaic.length) bg = `url('${esc(o.mosaic[0].replace('{w}', 400).replace('{h}', 400))}') center/cover`;
     else bg = 'linear-gradient(135deg,#fa2d48,#5b2bd6)';
-    return `<button class="tile mine${on}" data-k="${esc(k)}" style="background:${bg}"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${ICON.check}</span></button>`;
+    return `<button class="tile mine${on}" data-k="${esc(k)}" style="background:${bg}"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${ICON.check}</span><span class="qp" title="これだけ流す">${ICON.play}</span></button>`;
   };
   const artTile = (o, cls, extra) => `<button class="tile ${cls}" ${extra} style="background:#333 url('${esc(art(o, 400))}') center/cover"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${cls === 'stn' ? ICON.play : ICON.check}</span></button>`;
   const recsHTML = () => (recs.stations.length ? `<h2>あなたのステーション</h2><div class="grid">${recs.stations.map(o => artTile(o, 'stn', `data-stn="${esc(o.id)}" data-n="${esc(o.n)}"`)).join('')}</div>` : '') +
@@ -831,7 +847,7 @@ const UI = {};
     UI.counts();
     if (view === 'find') {
       m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>${ICON.shuffle}シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">${ICON.sparkle}初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button><button class="pill ghost" id="shk-totimer">${ICON.timer}勉強タイマー</button></h1>` +
-        recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">${ICON.check}</span></button>`).join('')}</div>`).join('');
+        recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})"><span class="nm">${esc(n)}</span><span class="ck">${ICON.check}</span><span class="qp" title="これだけ流す">${ICON.play}</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
       m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? `<button class="pill" id="shk-ss">${ICON.shuffle}シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>` : ''}</h1>` + rowsHTML(searchRes, 'search');
     } else if (view === 'added') {
@@ -842,6 +858,7 @@ const UI = {};
     } else if (view === 'artists') renderArtists();
     else if (view === 'artist') renderArtist();
     else if (view === 'timer') renderTimer();
+    UI.tray && UI.tray();
   }
   let libPls = null;
   async function renderTimer() {
@@ -898,13 +915,22 @@ const UI = {};
     m.innerHTML = head(info) + (aLiked.length ? `<h2>♥ した曲</h2>${rowsHTML(aLiked, 'aliked')}` : '') + (sims.length ? `<h2>似たアーティスト</h2><div class="agrid">${sims.map(acard).join('')}</div>` : '');
   }
   UI.refreshList = only => { if (!only || only === view) { const y = $('main').scrollTop; render(); $('main').scrollTop = y; } else UI.counts(); };
-  UI.shuffleSelected = async () => {
-    if (!st.sel.size) return;
-    const g = $('go'); if (g) { g.disabled = true; g.textContent = '集めてる…'; }
+  async function playSources(keys, label) {
+    if (!keys.length) return;
+    UI.toast('曲を集めてる…'); root.classList.add('busy');
     let all = [];
-    for (const k of st.sel) { const [t, id] = k.split('|'); try { all = all.concat(await load(t, id)); } catch (e) {} }
-    if (g) render();
-    start(all, st.sel.has('rnd|x'), '');
+    await Promise.all(keys.map(async k => { const [t, id] = k.split('|'); try { all = all.concat(await load(t, id)); } catch (e) {} }));
+    root.classList.remove('busy');
+    start(all, keys.includes('rnd|x'), label || '');
+  }
+  UI.shuffleSelected = () => playSources([...st.sel]);
+  const labelOf = k => { const el = root.querySelector(`.tile[data-k="${CSS.escape(k)}"] .nm`) || root.querySelector(`.tile[data-k="${CSS.escape(k)}"]`); return (el ? el.childNodes[0]?.textContent || el.textContent : '').trim(); };
+  UI.tray = () => {
+    const t = $('tray'), n = st.sel.size;
+    const g = $('go'); if (g) { g.disabled = !n; g.innerHTML = `${ICON.shuffle}シャッフル${n ? `（${n}）` : ''}`; }
+    if (!n || view !== 'find') { t.hidden = true; return; }
+    t.hidden = false;
+    $('trayn').innerHTML = `<b>${n}</b><span>${[...st.sel].map(labelOf).filter(Boolean).map(esc).join('・')}</span>`;
   };
   async function doSearch(more, term) {
     const t = more ? lastQ : (term ?? $('q').value).trim(); if (!t) return;
@@ -917,8 +943,9 @@ const UI = {};
     if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { root.classList.add('sheet'); return; }
     const nav = e.target.closest('.nav'); if (nav) { root.classList.remove('sheet'); view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
     const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
+    const qp = e.target.closest('.qp'); if (qp) { const k = qp.closest('.tile').dataset.k; playSources([k], qp.closest('.tile').querySelector('.nm')?.textContent || ''); return; }
     const tile = e.target.closest('.tile');
-    if (tile) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); const y = $('main').scrollTop; render(); $('main').scrollTop = y; return; }
+    if (tile && tile.dataset.k) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); tile.classList.toggle('on', st.sel.has(k)); UI.tray(); return; }
     const b = e.target.closest('button');
     const tsb = e.target.closest('[data-tset] button'); if (tsb) { const k = tsb.closest('[data-tset]').dataset.tset; st.tm[k] = +tsb.dataset.v; saveTm(); render(); return; }
     const ac = e.target.closest('.acard'); if (ac) { UI.openArtist({ id: ac.dataset.aid, n: ac.dataset.an }); return; }
@@ -932,7 +959,8 @@ const UI = {};
     if (!b) return;
     switch (b.id) {
       case 'shk-go': UI.shuffleSelected(); break;
-      case 'shk-clr': st.sel.clear(); LS.set('sel', []); render(); break;
+      case 'shk-clr': case 'shk-clr2': st.sel.clear(); LS.set('sel', []); root.querySelectorAll('.tile.on').forEach(t => t.classList.remove('on')); UI.tray(); break;
+      case 'shk-go2': UI.shuffleSelected(); break;
       case 'shk-ss': start(searchRes.slice(), false, `「${lastQ}」`, true); break;
       case 'shk-more': doSearch(true); break;
       case 'shk-as': { const ids = Object.keys(st.added); const out = []; for (let i = 0; i < ids.length; i += 250) { const j = await api(`/v1/catalog/${SF}/songs?ids=${ids.slice(i, i + 250).join(',')}`).then(r => r.json()).catch(() => ({})); (j.data || []).forEach(x => out.push(conv(x))); } start(out, false, '追加した曲', true); break; }
