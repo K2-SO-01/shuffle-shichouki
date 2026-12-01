@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.2.4
+// @version      1.3.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
 // @run-at       document-idle
 // @noframes
+// @inject-into  page
 // @updateURL    https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // @downloadURL  https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // ==/UserScript==
@@ -295,7 +296,13 @@ async function playSong(s, opts) {
     setVol(st.vol, 450);
     pushHist(s);
     UI.nowPlaying(s, s.seg);
-  } catch (e) { UI.toast('再生できなかった曲を飛ばした'); P.busy = false; return next(); }
+  } catch (e) {
+    P.busy = false;
+    if (e && (e.name === 'NotAllowedError' || /not allowed|user gesture|interact/i.test(e.message || ''))) {
+      P.needTap = s; UI.setPlaying(false); UI.nowPlaying(s, s.seg); UI.toast('▶ をタップして再生'); return;
+    }
+    UI.toast('再生できなかった曲を飛ばした'); return next();
+  }
   P.busy = false; UI.setPlaying(true); prepUpcoming();
 }
 /* ---- ステーション（Apple Music の「あなたのステーション」など）をサビだけで回す ---- */
@@ -381,6 +388,12 @@ async function playOne(s) {
   P.full = false; if (P.backCur) P.back.push(P.backCur); P.backCur = s; playSong(s, { fromBack: true }); UI.queue();
 }
 function toggle() {
+  if (P.needTap) {
+    const s = P.needTap; P.needTap = null;
+    const go = P.engine === 'pv' ? audio.play() : mk.play();
+    Promise.resolve(go).then(async () => { if (P.engine === 'mk' && s.seg) await seekSure(s.seg.start); setVol(st.vol, 300); pushHist(s); UI.setPlaying(true); prepUpcoming(); }).catch(() => { P.needTap = s; });
+    return;
+  }
   if (!P.cur) { if (st.sel.size) UI.shuffleSelected(); return; }
   if (P.engine === 'pv') { if (audio.paused) { audio.play(); UI.setPlaying(true); } else { audio.pause(); UI.setPlaying(false); } return; }
   if (mk.isPlaying) { mk.pause(); UI.setPlaying(false); } else { mk.play(); UI.setPlaying(true); }
@@ -525,6 +538,47 @@ const CSS = `
 #shk .dig{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#shk .dig .pill{height:32px;padding:0 13px;font-size:13px}
 @media (max-width:1180px){#shk{grid-template-columns:220px minmax(0,1fr)}#shk .np{display:none}}
 @media (max-width:860px){#shk .bar{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#shk .rt{display:none}}
+#shk .mtabs,#shk .sheetx,#shk .msearch{display:none}
+@media (max-width:760px){
+ #shk-open{right:12px;bottom:calc(150px + env(safe-area-inset-bottom));height:40px;padding:0 14px;font-size:13px}
+ #shk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;font-size:15px;padding-top:env(safe-area-inset-top)}
+ #shk .side,#shk .keys{display:none}
+ #shk .main{grid-row:1;grid-column:1;padding:16px 16px 24px;-webkit-overflow-scrolling:touch}
+ #shk h1{font-size:28px;gap:8px;margin-bottom:12px}
+ #shk h1 .pill{height:34px;padding:0 14px;font-size:13px}
+ #shk h2{font-size:19px;margin:22px 0 10px}
+ #shk .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #shk .tile{font-size:14px;padding:10px}
+ #shk .tile:hover{transform:none}
+ #shk .agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ #shk .acard{padding:4px}#shk .an{font-size:13px}
+ #shk .ahead{flex-direction:column;align-items:flex-start;gap:14px}#shk .aimg.big{width:140px}
+ #shk td.a,#shk td.x{display:none}#shk td.t{width:auto}#shk td.b{width:84px}
+ #shk tr.r{height:60px}#shk .ib{width:38px;height:38px}
+ #shk .msearch{display:block;margin:0 0 14px}#shk .msearch input{width:100%;height:40px;border-radius:10px;border:0;background:var(--card);color:var(--ink);padding:0 14px;font-size:16px;outline:0}
+ #shk .imp{flex-direction:column}
+ #shk .mtabs{grid-row:3;grid-column:1;display:flex;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+ #shk .mtabs .nav{flex:1;flex-direction:column;justify-content:center;gap:0;height:52px;padding:0;font-size:10px;color:var(--sub);background:none;border-radius:0}
+ #shk .mtabs .nav b{font-size:20px;line-height:1.1;font-weight:400}
+ #shk .mtabs .nav.on{color:var(--red);background:none}
+ #shk .bar{grid-row:2;grid-column:1;display:flex;align-items:center;gap:6px;padding:8px 10px;margin:0 8px 6px;border:0;border-radius:14px;background:var(--card);box-shadow:0 4px 18px #0005;position:relative}
+ #shk .now{flex:1}#shk .now img{width:44px;height:44px}#shk .now .m div{font-size:14px}#shk .now .m div+div{font-size:12px}
+ #shk .ctr{flex:none;gap:0}#shk .prog{position:absolute;left:14px;right:14px;bottom:3px;width:auto}#shk .prog span{display:none}#shk .track{height:2px}
+ #shk .btns{gap:2px}#shk #shk-prev{display:none}#shk .btns .pp{width:40px;height:40px;background:none}#shk .btns .pp svg{fill:var(--ink)}
+ #shk .rt{display:none}
+ #shk .np{display:none}
+ #shk.sheet .np{display:flex;position:fixed;inset:0;bottom:auto;height:calc(100% - 200px - env(safe-area-inset-bottom));z-index:2;border:0;padding:calc(10px + env(safe-area-inset-top)) 24px 10px;background:var(--panel)}
+ #shk.sheet .sheetx{display:block;align-self:center;font-size:26px;color:var(--sub);height:32px;margin-bottom:6px}
+ #shk.sheet .np .big{width:min(100%,46vh);align-self:center}
+ #shk.sheet .main{visibility:hidden}
+ #shk.sheet .bar{flex-direction:column;align-items:stretch;margin:0;border-radius:0;background:var(--panel);box-shadow:none;padding:6px 24px 10px;height:200px;justify-content:center;gap:12px}
+ #shk.sheet .now{display:none}
+ #shk.sheet .prog{position:static}#shk.sheet .prog span{display:inline}#shk.sheet .track{height:4px}
+ #shk.sheet .btns{justify-content:center;gap:34px}#shk.sheet #shk-prev{display:flex}#shk.sheet .btns .pp{width:62px;height:62px;background:var(--ink)}#shk.sheet .btns .pp svg{fill:var(--bg)}
+ #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
+ #shk.sheet .seg button{padding:0 9px}
+ #shk .toast{top:calc(14px + env(safe-area-inset-top))}
+}
 `;
 const ICON = {
   play: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M7 4.5v15c0 .8.9 1.3 1.6.9l12.2-7.5c.6-.4.6-1.3 0-1.7L8.6 3.6C7.9 3.2 7 3.7 7 4.5z"/></svg>',
@@ -559,9 +613,12 @@ const UI = {};
     </div>
     <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">✕</button></div>
   </footer>
+  <nav class="mtabs"><button class="nav on" data-view="find"><b>◎</b>見つける</button><button class="nav" data-view="search"><b>⌕</b>検索</button><button class="nav" data-view="added"><b>♥</b>追加</button><button class="nav" data-view="artists"><b>★</b>図鑑</button><button class="nav" data-view="hist"><b>↺</b>履歴</button></nav>
   <div class="toast" id="shk-toast"></div>`;
   document.body.append(root);
   const $ = id => root.querySelector('#shk-' + id);
+  const isMobile = () => matchMedia('(max-width: 760px)').matches;
+  root.addEventListener('submit', e => { if (e.target.id === 'shk-msf') { e.preventDefault(); const v = root.querySelector('#shk-q2').value; root.querySelector('#shk-q2').blur(); doSearch(false, v); } });
   let view = 'find', searchRes = [], lastQ = '', searchOff = 0;
   let recs = { stations: [], playlists: [] };
   UI.loadRecs = async () => {
@@ -603,7 +660,7 @@ const UI = {};
       m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>⤮ シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">✦ 初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button></h1>` +
         recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
-      m.innerHTML = `<h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? '<button class="pill" id="shk-ss">⤮ シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>' : ''}</h1>` + rowsHTML(searchRes, 'search');
+      m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? '<button class="pill" id="shk-ss">⤮ シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>' : ''}</h1>` + rowsHTML(searchRes, 'search');
     } else if (view === 'added') {
       const a = addedArr();
       m.innerHTML = `<h1>追加した曲 ${a.length ? '<button class="pill" id="shk-as">⤮ シャッフル</button>' : ''}</h1><div class="imp"><input id="shk-imp" placeholder="スマホ版の「PCに送る」で出たコードを貼る"><button class="pill ghost" id="shk-impb">取り込む</button></div>` + rowsHTML(a, 'added');
@@ -648,15 +705,16 @@ const UI = {};
     if (g) render();
     start(all, st.sel.has('rnd|x'), '');
   };
-  async function doSearch(more) {
-    const t = more ? lastQ : $('q').value.trim(); if (!t) return;
+  async function doSearch(more, term) {
+    const t = more ? lastQ : (term ?? $('q').value).trim(); if (!t) return;
     if (!more) { lastQ = t; searchOff = 0; searchRes = []; }
     view = 'search'; render();
     searchRes = searchRes.concat(await search(t, 25, searchOff).catch(() => [])); searchOff += 25; render();
   }
   $('q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { doSearch(false); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
   root.addEventListener('click', async e => {
-    const nav = e.target.closest('.nav'); if (nav) { view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
+    if (isMobile() && e.target.closest('.now') && !e.target.closest('button')) { root.classList.add('sheet'); return; }
+    const nav = e.target.closest('.nav'); if (nav) { root.classList.remove('sheet'); view = nav.dataset.view; render(); $('main').scrollTop = 0; return; }
     const stn = e.target.closest('.tile.stn'); if (stn) { startStation(stn.dataset.stn, stn.dataset.n); return; }
     const tile = e.target.closest('.tile');
     if (tile) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); const y = $('main').scrollTop; render(); $('main').scrollTop = y; return; }
@@ -691,6 +749,7 @@ const UI = {};
       case 'shk-sim': { const a = await curArtist(); if (a) digSimilar(a.id, a.n); break; }
       case 'shk-npa': { const a = await curArtist(); if (a) UI.openArtist(a); break; }
       case 'shk-sst': if (P.cur) startStation('ra.' + P.cur.id, `「${P.cur.n}」のステーション`); break;
+      case 'shk-sheetx': root.classList.remove('sheet'); break;
       case 'shk-pp': toggle(); break;
       case 'shk-next': next(); break;
       case 'shk-prev': prev(); break;
@@ -721,7 +780,7 @@ const UI = {};
       tag = `<span class="tag">サビ ${fmt(seg.start)} 〜 ${fmt(seg.start + len)}</span>`;
       if (dur) map = `<div class="map" id="shk-map">${(seg.sections || []).filter(x => x.ch).map(x => `<i style="left:${x.b / dur * 100}%;width:${(x.e - x.b) / dur * 100}%"></i>`).join('')}<i class="sel" style="left:${seg.start / dur * 100}%;width:${len / dur * 100}%"></i><b id="shk-ph" style="left:${seg.start / dur * 100}%"></b></div><div class="maplab"><span>0:00</span><span>サビの位置</span><span>${fmt(dur)}</span></div>`;
     }
-    np.innerHTML = `<div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><h3>次に再生</h3><div id="shk-qu"></div>`;
+    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">⌄</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><h3>次に再生</h3><div id="shk-qu"></div>`;
     UI.queue(); UI.refreshList('hist');
     if (view === 'search' || view === 'added') root.querySelectorAll('tr.r').forEach(tr => { const x = listOf(tr.dataset.k)[+tr.dataset.i]; tr.classList.toggle('cur', x?.id === s.id); });
   };
