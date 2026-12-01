@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.0.1
+// @version      2.0.2
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -728,6 +728,10 @@ const CSS = `
  #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
  #shk.sheet .seg{background:#ffffff26}#shk.sheet .seg button{color:#ffffffb0;padding:0 11px}#shk.sheet .seg button.on{background:#ffffff40;color:#fff;box-shadow:none}
  #shk.sheet .mtabs,#shk.sheet .tmchip{display:none}
+ #shk.sheet .np,#shk.sheet .bar,#shk.sheet .sheetbg{transform:translateY(var(--drag,0px))}
+ #shk.sheet.dragging .np,#shk.sheet.dragging .bar,#shk.sheet.dragging .sheetbg{animation:none}
+ #shk.sheet.anim .np,#shk.sheet.anim .bar,#shk.sheet.anim .sheetbg{transition:transform .26s cubic-bezier(.2,.8,.2,1);animation:none}
+ #shk.sheet.dragging .sheetbg,#shk.sheet.anim .sheetbg{border-radius:22px 22px 0 0}
  #shk.sheet .main{visibility:hidden}
 }
 `;
@@ -787,10 +791,34 @@ const UI = {};
   document.body.append(root);
   const $ = id => root.querySelector('#shk-' + id);
   $('np').innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">${ICON.down}</button><div class="empty">まだ何も流れてない</div>`;
-  // 全画面プレーヤーは下にスワイプでも閉じる
-  let swY = null;
-  root.addEventListener('touchstart', e => { if (root.classList.contains('sheet') && e.target.closest('.np,.sheetbg')) swY = e.touches[0].clientY; else swY = null; }, { passive: true });
-  root.addEventListener('touchend', e => { if (swY != null && e.changedTouches[0].clientY - swY > 90 && !$('np').scrollTop) root.classList.remove('sheet'); swY = null; }, { passive: true });
+  // 全画面プレーヤー: 指に吸い付いて動いて、下にシュッと払うか大きく下げると閉じる
+  let sw = null;
+  const setDrag = (px, anim) => { root.style.setProperty('--drag', px + 'px'); root.classList.toggle('dragging', !anim); };
+  UI.closeSheet = () => {
+    root.classList.remove('dragging'); root.classList.add('closing'); setDrag(window.innerHeight, true); root.classList.add('anim');
+    setTimeout(() => { root.classList.remove('sheet', 'closing', 'anim'); setDrag(0, true); }, 260);
+  };
+  root.addEventListener('touchstart', e => {
+    sw = null;
+    if (!root.classList.contains('sheet') || !e.target.closest('.np,.sheetbg,.bar') || e.target.closest('.seg,.track,input')) return;
+    if ($('np').scrollTop > 0 && e.target.closest('.np')) return;
+    sw = { y: e.touches[0].clientY, t: performance.now(), dy: 0, on: false };
+  }, { passive: true });
+  root.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const dy = e.touches[0].clientY - sw.y;
+    if (!sw.on && dy > 8) sw.on = true;
+    if (!sw.on) return;
+    e.preventDefault();
+    sw.dy = Math.max(0, dy); root.classList.remove('anim'); setDrag(sw.dy, false);
+  }, { passive: false });
+  root.addEventListener('touchend', () => {
+    if (!sw) return;
+    const { dy, t, on } = sw; sw = null; if (!on) return;
+    const v = dy / Math.max(1, performance.now() - t);           // px/ms
+    if (dy > 140 || (dy > 30 && v > 0.45)) UI.closeSheet();
+    else { root.classList.add('anim'); setDrag(0, true); setTimeout(() => root.classList.remove('anim'), 260); }
+  }, { passive: true });
   const isMobile = () => matchMedia('(max-width: 760px)').matches;
   root.addEventListener('submit', e => { if (e.target.id === 'shk-msf') { e.preventDefault(); const v = root.querySelector('#shk-q2').value; root.querySelector('#shk-q2').blur(); doSearch(false, v); } });
   let view = 'find', searchRes = [], lastQ = '', searchOff = 0;
@@ -990,7 +1018,7 @@ const UI = {};
       case 'shk-sim': { const a = await curArtist(); if (a) digSimilar(a.id, a.n); break; }
       case 'shk-npa': { const a = await curArtist(); if (a) UI.openArtist(a); break; }
       case 'shk-sst': if (P.cur) startStation('ra.' + P.cur.id, `「${P.cur.n}」のステーション`); break;
-      case 'shk-sheetx': root.classList.remove('sheet'); break;
+      case 'shk-sheetx': UI.closeSheet(); break;
       case 'shk-totimer': case 'shk-tm': root.classList.remove('sheet'); view = 'timer'; render(); $('main').scrollTop = 0; break;
       case 'shk-tgo': tmSet('study'); render(); break;
       case 'shk-tskip': tmSet(st.tm.phase === 'study' ? 'break' : 'study'); render(); break;
