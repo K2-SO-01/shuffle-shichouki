@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.9.1
+// @version      1.10.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -590,6 +590,8 @@ const CSS = `
 #shk .tile .nm{padding-right:40px}
 #shk .tray{position:fixed;left:240px;right:360px;bottom:104px;margin:0 auto;width:max-content;max-width:calc(100% - 640px);z-index:6;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:24px;background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);border:.5px solid var(--line);box-shadow:0 12px 34px #0007;animation:shkTray .25s cubic-bezier(.2,.8,.2,1)}
 #shk .tray[hidden]{display:none}
+#shk .frs{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:15px;background:var(--card);color:var(--sub);font-size:12px;font-weight:600;white-space:nowrap}
+#shk .frs svg{width:13px;height:13px}#shk .frs.on{background:#fa2d4824;color:var(--red)}
 @keyframes shkTray{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 #shk .tray .tn{display:flex;align-items:center;gap:8px;min-width:0;max-width:420px}
 #shk .tray .tn b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;display:grid;place-items:center}
@@ -657,6 +659,9 @@ const CSS = `
  #shk .side,#shk .keys{display:none}
  #shk .main{grid-row:1;grid-column:1;padding:calc(18px + env(safe-area-inset-top)) 18px calc(170px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
  #shk h1{font-size:32px;gap:8px;margin-bottom:16px;white-space:normal}
+ #shk h1.fh{display:none}
+ #shk h1.fh+h2{margin-top:4px}
+ #shk .frs span{display:none}#shk .frs{width:30px;padding:0;justify-content:center}
  #shk h1 .pill{flex:none}
  #shk h1 .pill{height:32px;padding:0 13px;font-size:13px}
  #shk h2{font-size:21px;margin:26px 0 12px}
@@ -775,7 +780,7 @@ const UI = {};
     <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">${ICON.x}</button></div>
   </footer>
   <button class="tmchip" id="shk-tm" hidden></button>
-  <div class="tray" id="shk-tray" hidden><div class="tn" id="shk-trayn"></div><button class="pill ghost" id="shk-clr2">解除</button><button class="pill" id="shk-go2">${ICON.shuffle}シャッフル</button></div>
+  <div class="tray" id="shk-tray" hidden><div class="tn" id="shk-trayn"></div><button class="frs" id="shk-fresh" title="初めての曲だけ (F)"></button><button class="pill ghost" id="shk-clr2">解除</button><button class="pill" id="shk-go2">${ICON.shuffle}シャッフル</button></div>
   <div class="sheetbg"></div>
   <nav class="mtabs"><button class="nav on" data-view="find">${ICON.find}見つける</button><button class="nav" data-view="search">${ICON.search}検索</button><button class="nav" data-view="added">${ICON.heartF}追加</button><button class="nav" data-view="artists">${ICON.artist}図鑑</button><button class="nav" data-view="timer">${ICON.timer}タイマー</button></nav>
   <div class="toast" id="shk-toast"></div>`;
@@ -846,7 +851,7 @@ const UI = {};
     root.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', n.dataset.view === (view === 'artist' ? 'artists' : view)));
     UI.counts();
     if (view === 'find') {
-      m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>${ICON.shuffle}シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">${ICON.sparkle}初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button><button class="pill ghost" id="shk-totimer">${ICON.timer}勉強タイマー</button></h1>` +
+      m.innerHTML = `<h1 class="fh">見つける</h1>` +
         recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})"><span class="nm">${esc(n)}</span><span class="ck">${ICON.check}</span><span class="qp" title="これだけ流す">${ICON.play}</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
       m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? `<button class="pill" id="shk-ss">${ICON.shuffle}シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>` : ''}</h1>` + rowsHTML(searchRes, 'search');
@@ -930,6 +935,7 @@ const UI = {};
     const g = $('go'); if (g) { g.disabled = !n; g.innerHTML = `${ICON.shuffle}シャッフル${n ? `（${n}）` : ''}`; }
     if (!n || view !== 'find') { t.hidden = true; return; }
     t.hidden = false;
+    const f = $('fresh'); f.innerHTML = `${ICON.sparkle}<span>初めて${st.fresh ? 'だけ' : 'も既知も'}</span>`; f.classList.toggle('on', st.fresh);
     $('trayn').innerHTML = `<b>${n}</b><span>${[...st.sel].map(labelOf).filter(Boolean).map(esc).join('・')}</span>`;
   };
   async function doSearch(more, term) {
@@ -971,7 +977,7 @@ const UI = {};
         const songs = (j.data || []).map(conv); const r = await addSongs(songs);
         UI.toast(r === 'fail' ? '取り込めなかった' : r === 'already' ? '全部もう入ってた' : `${songs.length}曲を取り込んだ`); $('imp').value = ''; render(); break;
       }
-      case 'shk-fresh': st.fresh = !st.fresh; LS.set('fresh', st.fresh); render(); UI.toast(st.fresh ? '初めての曲だけ流す' : '知ってる曲も流す'); break;
+      case 'shk-fresh': st.fresh = !st.fresh; LS.set('fresh', st.fresh); UI.tray(); UI.toast(st.fresh ? '初めての曲だけ流す' : '知ってる曲も流す'); break;
       case 'shk-adig': if (curA) digArtist(curA.id, curA.n); break;
       case 'shk-asim': if (curA) digSimilar(curA.id, curA.n); break;
       case 'shk-ast': if (curA) startStation('ra.' + curA.id, `${curA.n} のステーション`); break;
@@ -1060,7 +1066,7 @@ const UI = {};
       case 'l': case 'L': like(); break;
       case 'r': case 'R': replay(); break;
       case 'd': case 'D': curArtist().then(a => a && digArtist(a.id, a.n)); break;
-      case 'f': case 'F': st.fresh = !st.fresh; LS.set('fresh', st.fresh); UI.toast(st.fresh ? '初めての曲だけ流す' : '知ってる曲も流す'); if (view === 'find') render(); break;
+      case 'f': case 'F': st.fresh = !st.fresh; LS.set('fresh', st.fresh); UI.toast(st.fresh ? '初めての曲だけ流す' : '知ってる曲も流す'); UI.tray(); break;
       case 'ArrowUp': st.vol = Math.min(1, st.vol + .05); $('vol').value = st.vol; setVol(st.vol); LS.set('vol', st.vol); break;
       case 'ArrowDown': st.vol = Math.max(0, st.vol - .05); $('vol').value = st.vol; setVol(st.vol); LS.set('vol', st.vol); break;
       case '/': $('q').focus(); break;
