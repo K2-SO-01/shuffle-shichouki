@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.7.2
+// @version      1.8.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -77,6 +77,16 @@ async function randomBatch() {
 async function load(t, id) {
   if (t === 'rnd') return randomBatch();
   const k = t + id; if (cache[k]) return cache[k];
+  if (t === 'lp') {
+    // 自分のプレイリスト（ライブラリ）: Apple Music のカタログにある曲だけ使う
+    const out = []; let url = `/v1/me/library/playlists/${id}/tracks?limit=100`;
+    for (let i = 0; i < 10 && url; i++) {
+      const j = await api(url).then(r => r.json());
+      (j.data || []).forEach(x => { const c = x.attributes?.playParams?.catalogId; if (!c) return; const a = x.attributes; out.push({ id: String(c), n: a.name, a: a.artistName, art: a.artwork?.url || '', dur: (a.durationInMillis || 0) / 1000, gn: (a.genreNames || []).find(g => g !== 'ミュージック') || '', ex: a.contentRating === 'explicit', own: true }); });
+      url = j.next || null;
+    }
+    return cache[k] = out;
+  }
   let out = [], url = t === 'g' ? `/v1/catalog/${SF}/charts?types=songs&genre=${id}&limit=50` : `/v1/catalog/${SF}/playlists/${id}/tracks?limit=100`;
   for (let i = 0; i < 4 && url; i++) {
     const j = await api(url).then(r => r.json());
@@ -407,7 +417,7 @@ function replay() { if (!P.cur?.seg) return; if (P.engine === 'mk') mk.seekToTim
 async function start(list, inf, label, keepKnown) {
   const m = new Map(); list.forEach(s => s && m.set(s.id, s));
   let arr = [...m.values()].filter(x => !blocked(x));
-  if (st.fresh && !keepKnown && !inf) { const f = arr.filter(x => !isKnown(x.id)); if (f.length) arr = f; else UI.toast('全部聴いたことある曲だった'); }
+  if (st.fresh && !keepKnown && !inf) { const f = arr.filter(x => x.own || !isKnown(x.id)); if (f.length) arr = f; else UI.toast('全部聴いたことある曲だった'); }
   stopAll(); P.station = null; P.pool = arr; P.upcoming = []; P.played = new Set(); P.infinite = !!inf; P.back = []; P.backCur = null; P.label = label || '';
   if (!P.pool.length && !inf) { UI.toast('流せる曲がない'); return; }
   if (st.mode === 'full') {
@@ -523,7 +533,7 @@ const CSS = `
 #shk .tile .ck svg{width:14px;height:14px}
 #shk .tile.on .ck{display:flex}
 #shk .tile .sh{position:absolute;inset:0;background:linear-gradient(transparent 30%,#000c);z-index:-1}#shk .tile .nm{position:relative}
-#shk .tile.stn{aspect-ratio:1;align-items:flex-end}
+#shk .tile.stn,#shk .tile.mine{aspect-ratio:1;align-items:flex-end}
 #shk .tile.stn .ck{display:flex;background:#fa2d48;color:#fff;width:34px;height:34px;top:auto;bottom:12px;right:12px;opacity:0;transform:scale(.8);transition:.18s}
 #shk .tile.stn:hover .ck{opacity:1;transform:none}
 #shk .tile.stn .nm{padding-right:40px}
@@ -758,7 +768,7 @@ const UI = {};
   const isMobile = () => matchMedia('(max-width: 760px)').matches;
   root.addEventListener('submit', e => { if (e.target.id === 'shk-msf') { e.preventDefault(); const v = root.querySelector('#shk-q2').value; root.querySelector('#shk-q2').blur(); doSearch(false, v); } });
   let view = 'find', searchRes = [], lastQ = '', searchOff = 0;
-  let recs = { stations: [], playlists: [] };
+  let recs = { stations: [], playlists: [], mine: LS.get('mine', []) };
   UI.loadRecs = async () => {
     try {
       const j = await api('/v1/me/recommendations?limit=30').then(r => r.json());
@@ -769,9 +779,34 @@ const UI = {};
       recs.playlists = items.filter(y => y.type === 'playlists' && /^pl\.(pm-|[0-9a-f]{32})/.test(y.id) && !seen.has(y.id) && seen.add(y.id)).slice(0, 12).map(y => ({ id: y.id, n: y.attributes?.name || 'プレイリスト', art: y.attributes?.artwork?.url || '' }));
       if (view === 'find') { const y = $('main').scrollTop; render(); $('main').scrollTop = y; }
     } catch (e) {}
+    // 自分のプレイリスト
+    try {
+      let all = [], url = '/v1/me/library/playlists?limit=100';
+      for (let i = 0; i < 3 && url; i++) { const j = await api(url).then(r => r.json()); all = all.concat(j.data || []); url = j.next || null; }
+      const old = Object.fromEntries(recs.mine.map(m => [m.id, m]));
+      recs.mine = await Promise.all(all.filter(p => p.attributes?.name).map(async p => {
+        const o = { id: p.id, n: p.attributes.name, art: p.attributes.artwork?.url || '', mosaic: old[p.id]?.mosaic || [] };
+        const j = await getJ(`/v1/me/library/playlists/${p.id}/tracks?limit=4`);
+        o.ok = (j.data || []).some(x => x.attributes?.playParams?.catalogId);
+        if (!o.art) o.mosaic = (j.data || []).map(x => x.attributes?.artwork?.url).filter(Boolean);
+        return o;
+      })).then(l => l.filter(o => o.ok));
+      LS.set('mine', recs.mine);
+      if (view === 'find') { const y = $('main').scrollTop; render(); $('main').scrollTop = y; }
+    } catch (e) {}
+  };
+  const mineTile = o => {
+    const k = 'lp|' + o.id, on = st.sel.has(k) ? ' on' : '';
+    let bg;
+    if (o.art) bg = `url('${esc(art(o, 400))}') center/cover`;
+    else if (o.mosaic.length >= 4) bg = o.mosaic.slice(0, 4).map((u, i) => `url('${esc(u.replace('{w}', 200).replace('{h}', 200))}') ${i % 2 ? '100%' : '0'} ${i > 1 ? '100%' : '0'}/50.5% 50.5% no-repeat`).join(',') + ',#333';
+    else if (o.mosaic.length) bg = `url('${esc(o.mosaic[0].replace('{w}', 400).replace('{h}', 400))}') center/cover`;
+    else bg = 'linear-gradient(135deg,#fa2d48,#5b2bd6)';
+    return `<button class="tile mine${on}" data-k="${esc(k)}" style="background:${bg}"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${ICON.check}</span></button>`;
   };
   const artTile = (o, cls, extra) => `<button class="tile ${cls}" ${extra} style="background:#333 url('${esc(art(o, 400))}') center/cover"><span class="sh"></span><span class="nm">${esc(o.n)}</span><span class="ck">${cls === 'stn' ? ICON.play : ICON.check}</span></button>`;
   const recsHTML = () => (recs.stations.length ? `<h2>あなたのステーション</h2><div class="grid">${recs.stations.map(o => artTile(o, 'stn', `data-stn="${esc(o.id)}" data-n="${esc(o.n)}"`)).join('')}</div>` : '') +
+    (recs.mine.length ? `<h2>あなたのプレイリスト</h2><div class="grid">${recs.mine.map(mineTile).join('')}</div>` : '') +
     (recs.playlists.length ? `<h2>あなたにおすすめ</h2><div class="grid">${recs.playlists.map(o => artTile(o, st.sel.has('pl|' + o.id) ? 'on' : '', `data-k="${esc('pl|' + o.id)}"`)).join('')}</div>` : '');
 
   UI.toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(UI.toast.t); UI.toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
