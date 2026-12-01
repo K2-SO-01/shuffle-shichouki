@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.5.0
+// @version      1.6.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -45,6 +45,8 @@ const st = {
   chorus: LS.get('chorus3', {}),
   pid: LS.get('pid', null),
   fresh: LS.get('fresh', true),
+  taste: LS.get('taste', { a: {}, g: {} }),
+  tm: LS.get('tm', { study: 25, brk: 5, pl: null, plName: '', phase: null, end: 0 }),
   sart: LS.get('sart', {}),
 };
 
@@ -57,7 +59,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let mk = null;
 const hdr = () => ({ Authorization: 'Bearer ' + mk.developerToken, 'Music-User-Token': mk.musicUserToken, 'Content-Type': 'application/json' });
 const api = (path, opt) => fetch(API + path, Object.assign({ headers: hdr() }, opt || {}));
-const conv = x => ({ id: x.id, n: x.attributes.name, a: x.attributes.artistName, al: x.attributes.albumName, p: x.attributes.previews?.[0]?.url, art: x.attributes.artwork?.url || '', dur: (x.attributes.durationInMillis || 0) / 1000, lyr: x.attributes.hasTimeSyncedLyrics, ex: x.attributes.contentRating === 'explicit' });
+const conv = x => ({ id: x.id, n: x.attributes.name, a: x.attributes.artistName, al: x.attributes.albumName, p: x.attributes.previews?.[0]?.url, art: x.attributes.artwork?.url || '', dur: (x.attributes.durationInMillis || 0) / 1000, gn: (x.attributes.genreNames || []).find(g => g !== 'ミュージック') || '', lyr: x.attributes.hasTimeSyncedLyrics, ex: x.attributes.contentRating === 'explicit' });
 const art = (s, n) => (s.art || '').replace('{w}', n).replace('{h}', n);
 
 /* ---------------- 曲集め ---------------- */
@@ -92,6 +94,8 @@ async function load(t, id) {
    3) 歌詞が無い曲は試聴音源                                           */
 function analyzeTTML(ttml) {
   if (!/begin="/.test(ttml)) return null;
+  const dec = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
+  const raw = [...ttml.matchAll(/<p([^>]*)>([\s\S]*?)<\/p>/g)].map(x => { const b = (x[1].match(/begin="([^"]+)"/) || [])[1], e = (x[1].match(/end="([^"]+)"/) || [])[1]; return b ? { b: ts(b), e: e ? ts(e) : null, x: dec(x[2]) } : null; }).filter(l => l && l.x);
   const divs = []; const re = /<div([^>]*)>([\s\S]*?)<\/div>/g; let m;
   while ((m = re.exec(ttml))) {
     const at = m[1];
@@ -137,7 +141,7 @@ function analyzeTTML(ttml) {
   if (!pick) return null;
   const start = Math.max(0, pick.b - 0.7);           // 歌い出しの少し前（前ノリ・ブレス分）から入る
   const len = Math.min(55, Math.max(10, pick.e - start + 0.8));
-  return { start, len, how, sections: divs.map(d => ({ b: d.b, e: d.e, ch: /chorus|hook|refrain/i.test(d.part) })) };
+  return { start, len, how, lines: raw, sections: divs.map(d => ({ b: d.b, e: d.e, ch: /chorus|hook|refrain/i.test(d.part) })) };
 }
 const pending = {}, secMem = {};
 let chorusSaveT = null;
@@ -145,7 +149,13 @@ function saveChorus() {
   clearTimeout(chorusSaveT);
   chorusSaveT = setTimeout(() => { const k = Object.keys(st.chorus); if (k.length > 1500) k.slice(0, k.length - 1200).forEach(x => delete st.chorus[x]); LS.set('chorus3', st.chorus); }, 3000);
 }
+const lyrMem = {};
 const withSec = id => st.chorus[id] ? { ...st.chorus[id], sections: secMem[id] } : null;
+async function fetchLyrics(id) {
+  if (lyrMem[id]) return lyrMem[id];
+  try { const res = await api(`/v1/catalog/${SF}/songs/${id}/lyrics`); if (res.ok) { const j = await res.json(); const r = analyzeTTML(j?.data?.[0]?.attributes?.ttml || ''); if (r) { lyrMem[id] = r.lines; secMem[id] = secMem[id] || r.sections; } } } catch (e) {}
+  return lyrMem[id] || null;
+}
 function chorusOf(s) {
   if (s.id in st.chorus) return Promise.resolve(withSec(s.id));
   if (pending[s.id]) return pending[s.id];
@@ -157,7 +167,7 @@ function chorusOf(s) {
         if (res.ok) { const j = await res.json(); const t = j?.data?.[0]?.attributes?.ttml || ''; if (t) r = analyzeTTML(t); }
       }
     } catch (e) {}
-    if (r) secMem[s.id] = r.sections;
+    if (r) { secMem[s.id] = r.sections; lyrMem[s.id] = r.lines; }
     st.chorus[s.id] = r ? { start: Math.round(r.start * 10) / 10, len: Math.round(r.len), how: r.how } : null;
     saveChorus();
     delete pending[s.id];
@@ -245,6 +255,23 @@ async function curArtist() { if (!P.cur) return null; const r = (await artistsOf
 const LEVELS = [[5, '推し'], [3, '好き'], [2, '好きかも'], [1, '気になる']];
 const level = n => (LEVELS.find(([k]) => n >= k) || [0, ''])[1];
 
+/* ---------------- 好みの学習 ----------------
+   ♥ = +3、最後まで聴いた = +0.5、4秒以内に飛ばした = -1.5、途中で飛ばした = -0.5
+   アーティストとジャンルごとに点数をためて、次に流す曲を選ぶときの「当たりやすさ」に使う */
+const primA = a => (a || '').split(/,|、| & | feat\.| ft\.| x | × /i)[0].trim();
+let tasteT = null;
+function tasteAdd(s, w) {
+  if (!s) return;
+  const clamp = v => Math.max(-6, Math.min(12, v));
+  const a = primA(s.a); if (a) st.taste.a[a] = clamp((st.taste.a[a] || 0) + w);
+  if (s.gn) st.taste.g[s.gn] = clamp((st.taste.g[s.gn] || 0) + w * 0.5);
+  clearTimeout(tasteT); tasteT = setTimeout(() => {
+    for (const k of ['a', 'g']) { const e = Object.entries(st.taste[k]); if (e.length > 600) { e.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])); st.taste[k] = Object.fromEntries(e.slice(0, 500)); } }
+    LS.set('taste', st.taste);
+  }, 2000);
+}
+const tasteW = s => Math.max(0.25, Math.min(6, Math.exp(0.3 * ((st.taste.a[primA(s.a)] || 0) + 0.7 * (st.taste.g[s.gn] || 0)))));
+
 /* ---------------- 再生エンジン ---------------- */
 const P = {
   pool: [], upcoming: [], infinite: false, played: new Set(),
@@ -323,7 +350,7 @@ async function onStationItem() {
   if ((ex || (st.fresh && isKnown(id))) && (P.skipRun || 0) < 8) { P.skipRun = (P.skipRun || 0) + 1; mk.skipToNextItem().catch(() => {}); return; }
   P.skipRun = 0;
   const tok = ++stationTok;
-  const s = { id, n: it.title, a: it.artistName, art: it.attributes?.artwork?.url || '', dur: (it.playbackDuration || 0) / 1000 };
+  const s = { id, n: it.title, a: it.artistName, art: it.attributes?.artwork?.url || '', dur: (it.playbackDuration || 0) / 1000, gn: (it.attributes?.genreNames || []).find(g => g !== 'ミュージック') || '' };
   P.busy = true; P.cur = s; setVol(0); UI.nowPlaying(s, null);
   const c = st.mode === 'full' ? null : await chorusOf(s);
   if (tok !== stationTok || !P.station) return;
@@ -335,7 +362,12 @@ async function onStationItem() {
   setVol(st.vol, 450); pushHist(s); UI.nowPlaying(s, s.seg); UI.setPlaying(true);
   P.busy = false;
 }
-function pickOne() { return P.pool.length ? P.pool.splice(Math.floor(Math.random() * P.pool.length), 1)[0] : null; }
+function pickOne() {
+  if (!P.pool.length) return null;
+  let tot = 0; const w = P.pool.map(x => (tot += tasteW(x)));
+  let r = Math.random() * tot, i = w.findIndex(v => v >= r); if (i < 0) i = P.pool.length - 1;
+  return P.pool.splice(i, 1)[0];
+}
 function prepUpcoming() {
   while (P.upcoming.length < 6) { const s = pickOne(); if (!s) break; P.upcoming.push(s); }
   P.upcoming.slice(0, 2).forEach(s => chorusOf(s));
@@ -348,7 +380,12 @@ async function refill() {
   try { const b = await randomBatch(); const have = new Set([...P.pool, ...P.upcoming].map(s => s.id)); b.forEach(s => { if (!P.played.has(s.id) && !have.has(s.id) && !blocked(s) && !(st.fresh && isKnown(s.id))) { P.pool.push(s); have.add(s.id); } }); } catch (e) {}
   refilling = false; UI.queue();
 }
-async function next() {
+async function next(user) {
+  if (P.cur && P.cur.seg && !P.full && !P.needTap) {
+    const p = pos();
+    if (user && p) { if (p.c < 4) tasteAdd(P.cur, -1.5); else if (p.c < p.d * 0.5) tasteAdd(P.cur, -0.5); }
+    else if (!user) tasteAdd(P.cur, 0.5);
+  }
   if (P.station) { P.busy = true; stationTok++; mk.skipToNextItem().catch(() => { P.busy = false; }); setTimeout(() => { P.busy = false; }, 8000); return; }
   if (P.full) { mk.skipToNextItem().catch(() => {}); return; }
   if (P.busy) return;
@@ -428,6 +465,7 @@ async function like() {
   const s = P.cur; if (!s) return;
   artistsOf([s.id]);
   if (st.added[s.id]) { UI.toast('もうプレイリストに入ってる'); return; }
+  tasteAdd(s, 3);
   const r = await addSongs([s]);
   UI.toast(r === 'ok' ? `「${s.n}」をプレイリストに追加` : '追加できなかった');
   UI.likeState(); UI.refreshList();
@@ -537,6 +575,20 @@ const CSS = `
 #shk .dig{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#shk .dig .pill{height:32px;padding:0 13px;font-size:13px}
 @media (max-width:1180px){#shk{grid-template-columns:220px minmax(0,1fr)}#shk .np{display:none}}
 @media (max-width:860px){#shk .bar{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#shk .rt{display:none}}
+#shk .lyr{margin-top:16px;min-height:96px}
+#shk .lyr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .2s}
+#shk .lyr .l0,#shk .lyr .l2{color:var(--sub);font-size:13px;opacity:.7}
+#shk .lyr .l1{font-size:19px;font-weight:800;margin:4px 0;white-space:normal;line-height:1.35}
+#shk .tmchip{position:fixed;top:14px;right:360px;z-index:4;height:32px;padding:0 14px;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px #0005}
+#shk .tmchip.brk{background:#1fa37a}
+#shk .tmcard{background:var(--card);border-radius:16px;padding:24px;text-align:center;max-width:460px}
+#shk .tmph{color:var(--sub);font-weight:600}
+#shk .tmclk{font-size:64px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:4px 0 14px}
+#shk .tmbtns{display:flex;gap:10px;justify-content:center}
+#shk .exam{margin-top:14px;font-size:15px;color:var(--sub)}#shk .exam b{color:var(--red);font-size:22px}
+#shk .seg.big{display:inline-flex}#shk .seg.big button{height:34px;padding:0 16px;font-size:14px}
+#shk .tsel{height:38px;min-width:240px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit}
+@media (max-width:1180px){#shk .tmchip{right:16px}}
 #shk .mtabs,#shk .sheetx,#shk .msearch{display:none}
 @media (max-width:760px){
  #shk-open{right:12px;bottom:calc(150px + env(safe-area-inset-bottom));height:40px;padding:0 14px;font-size:13px}
@@ -577,6 +629,9 @@ const CSS = `
  #shk.sheet .rt{display:flex;justify-content:center}#shk.sheet .rt input,#shk.sheet .rt .close{display:none}
  #shk.sheet .seg button{padding:0 9px}
  #shk .toast{top:calc(14px + env(safe-area-inset-top))}
+ #shk .tmchip{top:calc(8px + env(safe-area-inset-top));right:12px;height:28px;font-size:12px}
+ #shk .tmclk{font-size:54px}
+ #shk.sheet .lyr .l1{font-size:20px}
 }
 `;
 const ICON = {
@@ -599,6 +654,7 @@ const UI = {};
     <div class="sideh">ライブラリ</div>
     <button class="nav" data-view="added"><span class="ic">♥</span>追加した曲<span class="ct" id="shk-ca"></span></button>
     <button class="nav" data-view="artists"><span class="ic">★</span>アーティスト図鑑<span class="ct" id="shk-cr"></span></button>
+    <button class="nav" data-view="timer"><span class="ic">⏱</span>勉強タイマー</button>
     <button class="nav" data-view="hist"><span class="ic">↺</span>履歴<span class="ct" id="shk-ch"></span></button>
     <div class="keys"><b>Space</b>再生/停止<br><b>→</b>次 <b>←</b>前の曲<br><b>L</b>プレイリストに追加<br><b>R</b>サビ頭から <b>D</b>この人をもっと<br><b>F</b>初めての曲だけ ON/OFF<br><b>1</b>〜<b>5</b>長さ切替<br><b>↑↓</b>音量 <b>/</b>検索 <b>Esc</b>閉じる</div>
   </aside>
@@ -612,6 +668,7 @@ const UI = {};
     </div>
     <div class="rt"><div class="seg" id="shk-seg"></div><input type="range" id="shk-vol" min="0" max="1" step="0.01" title="音量 (↑↓)"><button class="close" id="shk-close" title="閉じる (Esc)">✕</button></div>
   </footer>
+  <button class="tmchip" id="shk-tm" hidden></button>
   <nav class="mtabs"><button class="nav on" data-view="find"><b>◎</b>見つける</button><button class="nav" data-view="search"><b>⌕</b>検索</button><button class="nav" data-view="added"><b>♥</b>追加</button><button class="nav" data-view="artists"><b>★</b>図鑑</button><button class="nav" data-view="hist"><b>↺</b>履歴</button></nav>
   <div class="toast" id="shk-toast"></div>`;
   document.body.append(root);
@@ -656,7 +713,7 @@ const UI = {};
     root.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', n.dataset.view === (view === 'artist' ? 'artists' : view)));
     UI.counts();
     if (view === 'find') {
-      m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>⤮ シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">✦ 初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button></h1>` +
+      m.innerHTML = `<h1>見つける <button class="pill" id="shk-go" ${st.sel.size ? '' : 'disabled'}>⤮ シャッフル${st.sel.size ? `（${st.sel.size}）` : ''}</button>${st.sel.size ? '<button class="pill ghost" id="shk-clr">選択解除</button>' : ''}<button class="pill ${st.fresh ? '' : 'ghost'}" id="shk-fresh" title="F">✦ 初めての曲だけ ${st.fresh ? 'ON' : 'OFF'}</button><button class="pill ghost" id="shk-totimer">⏱ 勉強タイマー</button></h1>` +
         recsHTML() + SRC.map(s => `<h2>${esc(s.cat)}</h2><div class="grid">${s.items.map(([n, t, id, c1, c2]) => `<button class="tile${st.sel.has(t + '|' + id) ? ' on' : ''}" data-k="${esc(t + '|' + id)}" style="background:linear-gradient(135deg,${c1},${c2})">${esc(n)}<span class="ck">✓</span></button>`).join('')}</div>`).join('');
     } else if (view === 'search') {
       m.innerHTML = `<form class="msearch" id="shk-msf"><input id="shk-q2" type="search" enterkeyhint="search" placeholder="アーティスト、曲名" value="${esc(lastQ)}"></form><h1>${lastQ ? `「${esc(lastQ)}」` : '検索'} ${searchRes.length ? '<button class="pill" id="shk-ss">⤮ シャッフル</button><button class="pill ghost" id="shk-more">もっと読み込む</button>' : ''}</h1>` + rowsHTML(searchRes, 'search');
@@ -667,7 +724,34 @@ const UI = {};
       m.innerHTML = `<h1>履歴 ${st.hist.length ? '<button class="pill ghost" id="shk-hc">消去</button>' : ''}</h1>` + rowsHTML(st.hist, 'hist');
     } else if (view === 'artists') renderArtists();
     else if (view === 'artist') renderArtist();
+    else if (view === 'timer') renderTimer();
   }
+  let libPls = null;
+  async function renderTimer() {
+    const m = $('main'); const t = st.tm;
+    const seg = (id, vals, cur) => `<div class="seg big" data-tset="${id}">${vals.map(v => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${v}分</button>`).join('')}</div>`;
+    m.innerHTML = `<h1>勉強タイマー</h1>
+      <div class="tmcard"><div class="tmph" id="shk-tph"></div><div class="tmclk" id="shk-tclk"></div>
+      <div class="tmbtns">${t.phase ? '<button class="pill" id="shk-tskip">次へ進む</button><button class="pill ghost" id="shk-tstop">やめる</button>' : '<button class="pill" id="shk-tgo">▶ 勉強スタート</button>'}</div></div>
+      <div class="exam">共通テストまで あと <b>${examDays()}</b> 日</div>
+      <h2>勉強する時間</h2>${seg('study', [15, 25, 50], t.study)}
+      <h2>休憩する時間</h2>${seg('brk', [5, 10], t.brk)}
+      <h2>勉強中に流す曲</h2><select id="shk-tpl" class="tsel"><option value="">何も流さない</option></select>
+      <p class="hint" style="font-size:13px">休憩中は「見つける」で選んだジャンルをサビシャッフルで流す（何も選んでなければ完全ランダム）</p>`;
+    UI.timerTick();
+    if (!libPls) { const j = await getJ('/v1/me/library/playlists?limit=100'); libPls = (j.data || []).map(p => ({ id: p.id, n: p.attributes?.name || '' })).filter(p => p.n); }
+    const sel = root.querySelector('#shk-tpl'); if (!sel) return;
+    sel.innerHTML = '<option value="">何も流さない</option>' + libPls.map(p => `<option value="${esc(p.id)}" ${p.id === t.pl ? 'selected' : ''}>${esc(p.n)}</option>`).join('');
+    sel.onchange = () => { st.tm.pl = sel.value || null; st.tm.plName = sel.selectedOptions[0]?.textContent || ''; saveTm(); };
+  }
+  UI.timerTick = () => {
+    const t = st.tm, chip = $('tm');
+    const left = Math.max(0, t.end - Date.now()), mm = String(Math.floor(left / 60000)).padStart(2, '0'), ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
+    if (t.phase) { chip.hidden = false; chip.textContent = `${t.phase === 'study' ? '勉強' : '休憩'} ${mm}:${ss}`; chip.classList.toggle('brk', t.phase === 'break'); }
+    else chip.hidden = true;
+    const ph = root.querySelector('#shk-tph'), clk = root.querySelector('#shk-tclk');
+    if (ph) { ph.textContent = t.phase === 'study' ? '勉強中' : t.phase === 'break' ? '休憩中・サビタイム' : '準備OK'; clk.textContent = t.phase ? `${mm}:${ss}` : `${String(t.study).padStart(2, '0')}:00`; }
+  };
   function artistGroups() {
     const g = {};
     Object.entries(st.added).forEach(([id, v]) => { const a = st.sart[id]; if (!a) return; (g[a[0]] = g[a[0]] || { id: a[0], n: a[1], songs: [], art: '' }).songs.push({ id, ...v }); });
@@ -718,6 +802,7 @@ const UI = {};
     const tile = e.target.closest('.tile');
     if (tile) { const k = tile.dataset.k; st.sel.has(k) ? st.sel.delete(k) : st.sel.add(k); LS.set('sel', [...st.sel]); const y = $('main').scrollTop; render(); $('main').scrollTop = y; return; }
     const b = e.target.closest('button');
+    const tsb = e.target.closest('[data-tset] button'); if (tsb) { const k = tsb.closest('[data-tset]').dataset.tset; st.tm[k] = +tsb.dataset.v; saveTm(); render(); return; }
     const ac = e.target.closest('.acard'); if (ac) { UI.openArtist({ id: ac.dataset.aid, n: ac.dataset.an }); return; }
     const tr = e.target.closest('tr.r');
     if (tr) {
@@ -749,8 +834,12 @@ const UI = {};
       case 'shk-npa': { const a = await curArtist(); if (a) UI.openArtist(a); break; }
       case 'shk-sst': if (P.cur) startStation('ra.' + P.cur.id, `「${P.cur.n}」のステーション`); break;
       case 'shk-sheetx': root.classList.remove('sheet'); break;
+      case 'shk-totimer': case 'shk-tm': root.classList.remove('sheet'); view = 'timer'; render(); $('main').scrollTop = 0; break;
+      case 'shk-tgo': tmSet('study'); render(); break;
+      case 'shk-tskip': tmSet(st.tm.phase === 'study' ? 'break' : 'study'); render(); break;
+      case 'shk-tstop': tmSet(null); render(); break;
       case 'shk-pp': toggle(); break;
-      case 'shk-next': next(); break;
+      case 'shk-next': next(true); break;
       case 'shk-prev': prev(); break;
       case 'shk-lk': like(); break;
       case 'shk-close': hide(); break;
@@ -779,7 +868,9 @@ const UI = {};
       tag = `<span class="tag">サビ ${fmt(seg.start)} 〜 ${fmt(seg.start + len)}</span>`;
       if (dur) map = `<div class="map" id="shk-map">${(seg.sections || []).filter(x => x.ch).map(x => `<i style="left:${x.b / dur * 100}%;width:${(x.e - x.b) / dur * 100}%"></i>`).join('')}<i class="sel" style="left:${seg.start / dur * 100}%;width:${len / dur * 100}%"></i><b id="shk-ph" style="left:${seg.start / dur * 100}%"></b></div><div class="maplab"><span>0:00</span><span>サビの位置</span><span>${fmt(dur)}</span></div>`;
     }
-    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">⌄</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><h3>次に再生</h3><div id="shk-qu"></div>`;
+    np.innerHTML = `<button class="sheetx" id="shk-sheetx" aria-label="閉じる">⌄</button><div class="big" style="background-image:url('${esc(art(s, 600))}')"></div><div class="t">${esc(s.n)}</div><button class="a alink" id="shk-npa" title="アーティストのページ">${esc(s.a)}</button>${tag}${map}<div class="dig"><button class="pill" id="shk-dig" title="D">この人をもっと</button><button class="pill ghost" id="shk-sim">似たアーティスト</button><button class="pill ghost" id="shk-sst">似た曲へ</button></div><div class="lyr" id="shk-lyr"></div><h3>次に再生</h3><div id="shk-qu"></div>`;
+    lyrIdx = -2; UI.lyrics();
+    if (seg && seg.how !== 'preview' && !lyrMem[s.id]) fetchLyrics(s.id).then(() => { if (P.cur === s) { lyrIdx = -2; UI.lyrics(); } });
     UI.queue(); UI.refreshList('hist');
     if (view === 'search' || view === 'added') root.querySelectorAll('tr.r').forEach(tr => { const x = listOf(tr.dataset.k)[+tr.dataset.i]; tr.classList.toggle('cur', x?.id === s.id); });
   };
@@ -789,7 +880,18 @@ const UI = {};
     if (P.full) { el.innerHTML = '<div class="empty" style="padding:10px 0">Apple Music のキューで再生中</div>'; return; }
     el.innerHTML = P.upcoming.length ? P.upcoming.slice(0, 6).map((s, i) => { const c = st.chorus[s.id]; const w = c === undefined ? '…' : c ? fmt(c.start) + '〜' : '試聴'; return `<div class="q" data-i="${i}"><img src="${esc(art(s, 80))}" alt=""><div class="m"><div>${esc(s.n)}</div><div>${esc(s.a)}</div></div><span class="w">${w}</span></div>`; }).join('') + (P.infinite ? '<div class="empty" style="padding:8px 0;font-size:12px">∞ 全楽曲からどんどん追加</div>' : P.pool.length ? `<div class="empty" style="padding:8px 0;font-size:12px">ほか ${P.pool.length} 曲</div>` : '') : '<div class="empty" style="padding:10px 0">なし</div>';
   };
+  let lyrIdx = -2;
+  UI.lyrics = abs => {
+    const el = root.querySelector('#shk-lyr'); if (!el || !P.cur) return;
+    const L = lyrMem[P.cur.id]; if (!L || !L.length || P.engine === 'pv') { if (lyrIdx !== -3) { el.innerHTML = ''; lyrIdx = -3; } return; }
+    if (abs == null) abs = P.engine === 'mk' ? (mk.currentPlaybackTime || 0) : 0;
+    let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].b <= abs + 0.15) i = k; else break; }
+    if (i === lyrIdx) return; lyrIdx = i;
+    const line = k => (k >= 0 && k < L.length) ? esc(L[k].x) : '';
+    el.innerHTML = `<div class="l0">${line(i - 1)}</div><div class="l1">${i >= 0 ? line(i) : '♪'}</div><div class="l2">${line(i + 1)}</div>`;
+  };
   UI.progress = p => {
+    UI.lyrics(p.abs);
     $('pg').style.width = Math.min(100, Math.max(0, p.c / (p.d || 1) * 100)) + '%';
     $('c').textContent = fmt(p.c); $('d').textContent = fmt(p.d);
     const ph = root.querySelector('#shk-ph'), dur = P.cur?.dur || mk.currentPlaybackDuration;
@@ -806,7 +908,7 @@ const UI = {};
     let h = true;
     switch (e.key) {
       case ' ': toggle(); break;
-      case 'ArrowRight': case 'n': case 'N': next(); break;
+      case 'ArrowRight': case 'n': case 'N': next(true); break;
       case 'ArrowLeft': case 'p': case 'P': prev(); break;
       case 'l': case 'L': like(); break;
       case 'r': case 'R': replay(); break;
@@ -824,6 +926,46 @@ const UI = {};
   UI.show = show; UI.isOpen = () => !root.hidden;
   render();
 })();
+
+/* ---------------- 勉強タイマー ----------------
+   勉強中は選んだプレイリストをフルで流して、休憩になったらサビシャッフルに切り替える */
+const EXAM = new Date('2027-01-16T00:00:00+09:00');
+const examDays = () => Math.max(0, Math.ceil((EXAM - new Date()) / 86400000));
+let tmTick = null;
+const saveTm = () => LS.set('tm', st.tm);
+async function playStudy() {
+  stopAll(); P.station = null; P.pool = []; P.upcoming = []; P.infinite = false;
+  if (!st.tm.pl) { P.cur = null; UI.setPlaying(false); return; }
+  try {
+    let ids = [], url = `/v1/me/library/playlists/${st.tm.pl}/tracks?limit=100`;
+    for (let i = 0; i < 5 && url; i++) { const j = await getJ(url); (j.data || []).forEach(x => { const c = x.attributes?.playParams?.catalogId; if (c) ids.push(String(c)); }); url = j.next || null; }
+    ids = ids.sort(() => Math.random() - .5);
+    if (!ids.length) { UI.toast('プレイリストが空だった'); return; }
+    P.full = true; P.engine = 'mk';
+    await mk.setQueue({ songs: ids, startPlaying: true }); setVol(st.vol); UI.setPlaying(true);
+  } catch (e) { UI.toast('勉強用の曲を流せなかった'); }
+}
+async function playBreak() {
+  UI.toast('休憩！サビタイム');
+  if (st.sel.size) UI.shuffleSelected();
+  else { const l = await load('rnd', 'x'); start(l, true, '休憩'); }
+}
+function tmSet(phase) {
+  st.tm.phase = phase;
+  st.tm.end = phase ? Date.now() + (phase === 'study' ? st.tm.study : st.tm.brk) * 60000 : 0;
+  saveTm();
+  if (phase === 'study') playStudy(); else if (phase === 'break') playBreak(); else stopAll();
+  tmLoop();
+}
+function tmLoop() {
+  clearInterval(tmTick); tmTick = null;
+  UI.timerTick && UI.timerTick();
+  if (!st.tm.phase) return;
+  tmTick = setInterval(() => {
+    if (st.tm.phase && Date.now() >= st.tm.end) tmSet(st.tm.phase === 'study' ? 'break' : 'study');
+    UI.timerTick && UI.timerTick();
+  }, 1000);
+}
 
 /* ---------------- アプリ版に飛ばさない ----------------
    「ミュージックで開く」系のボタンやアプリ用リンクを押しても、ウェブ版にとどまる */
@@ -856,6 +998,8 @@ const UI = {};
     P.cur = s; UI.nowPlaying(s, null); pushHist(s);
   });
   for (let i = 0; i < 60 && !mk.isAuthorized; i++) await sleep(1000);
+  if (st.tm.phase && st.tm.end < Date.now()) { st.tm.phase = null; saveTm(); }
+  tmLoop();
   if (mk.isAuthorized) { ensurePlaylist().then(() => UI.refreshList()); UI.loadRecs(); loadKnown(); }
 })();
 }
