@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset="utf-8"><title>loader</title><body>loading…<script>
+fetch('shichouki.user.js?t='+Date.now()).then(r=>r.text()).then(t=>{window.opener&&window.opener.postMessage({shk:t},'https://music.apple.com');document.body.textContent='sent '+t.length;setTimeout(()=>window.close(),800)});
+</script>
