@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      2.3.0
+// @version      2.4.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -19,7 +19,7 @@ if (window.top !== window || window.__shk) return; window.__shk = true;
 const API = 'https://amp-api.music.apple.com';
 const PL_NAME = 'シャッフルで見つけた曲';
 const SF = 'jp';
-const VER = '2.3.0';
+const VER = '2.4.0';
 
 /* ---------------- データソース ---------------- */
 const SRC = [
@@ -289,10 +289,12 @@ function tasteAdd(s, w) {
 const tasteW = (s, k = 0.3) => Math.max(0.25, Math.min(6, Math.exp(k * ((st.taste.a[primA(s.a)] || 0) + 0.7 * (st.taste.g[s.gn] || 0)))));
 
 /* ---------------- シャッフルの好み設定 ---------------- */
-const CFG_DEF = { fade: 's', year: 'all', taste: 1, noRep: true, lyrOnly: false, noEx: false, top: 0 };
+const CFG_DEF = { phrase: true, fade: 's', year: 'all', taste: 1, noRep: true, lyrOnly: false, noEx: false, top: 0 };
 st.cfg = Object.assign({}, CFG_DEF, LS.get('cfg', {}));
 const saveCfg = () => LS.set('cfg', st.cfg);
-const FADE = { off: [0, 0], s: [0.9, 0.6], l: [2.2, 1.4] };          // [フェードアウト秒, フェードイン秒]
+const FADE = { off: [0, 0], s: [0.9, 0.6], l: [2.2, 1.4], tape: [1.1, 0.6] };   // [フェードアウト秒, フェードイン秒]
+// iPhone は音量を動かせない（Safari の決まり）ので、終わり方は「テープが止まるように減速」で代用する
+const tapeMode = () => st.cfg.fade === 'tape' || (st.cfg.fade !== 'off' && isIOS);
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = { all: null, old: [0, 1999], y00: [2000, 2009], y10: [2010, 2019], y20: [2020, 9999], new: [THIS_YEAR - 1, 9999] };
 const TASTE_K = [0, 0.3, 0.55];
@@ -335,7 +337,28 @@ const P = {
 };
 const audio = new Audio();
 let gen = 0;
-const claim = () => { const g = ++gen; P.busy = true; P.busySince = Date.now(); return g; };
+const claim = () => { const g = ++gen; P.busy = true; P.busySince = Date.now(); resetRate(); return g; };
+/* 再生速度（テープ減速用） */
+let rateTimer = null, curRate = 1;
+function setRate(r) {
+  curRate = r;
+  try { if (mk) mk.playbackRate = r; } catch (e) {}
+  try { audio.playbackRate = r; } catch (e) {}
+}
+function setPitchFollow(on) {   // テープっぽく音程も一緒に下げる
+  for (const el of [document.getElementById('apple-music-player'), audio]) { if (!el) continue; try { el.preservesPitch = !on; el.webkitPreservesPitch = !on; } catch (e) {} }
+}
+function resetRate() { clearInterval(rateTimer); rateTimer = null; if (curRate !== 1) setRate(1); setPitchFollow(false); }
+function tapeOut(ms, g) {
+  clearInterval(rateTimer); setPitchFollow(true); const t0 = performance.now();
+  rateTimer = setInterval(() => {
+    if (!alive(g)) { resetRate(); return; }
+    if (!(P.engine === 'pv' ? !audio.paused : mk.isPlaying)) { resetRate(); P.fadeGen = -1; return; }   // 途中で一時停止されたら減速をやめる
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    setRate(1 - 0.55 * k * k);
+    if (k >= 1) { clearInterval(rateTimer); rateTimer = null; if (P.engine === 'pv') audio.pause(); else { try { mk.pause(); } catch (e) {} } autoNext(); }
+  }, 70);
+}
 const alive = g => g === gen;
 const release = g => { if (g === gen) P.busy = false; };
 const T = (p, ms, what) => new Promise((res, rej) => {
@@ -371,8 +394,16 @@ function stopAll() { audio.pause(); try { mk.pause(); } catch (e) {} }
 const segLen = s => {
   if (st.mode === 'chorus') return s.seg?.len || 30;
   if (st.mode === 'full') return Math.max(10, (s.dur || 240) - (s.seg?.start || 0));
-  return st.mode;
+  return snapEnd(s, st.mode);
 };
+// 10秒/15秒/30秒のときは、歌詞の行の切れ目まで少し延ばして、言葉の途中でブツッと切らない
+function snapEnd(s, len) {
+  const L = lyrMem[s.id], sg = s.seg;
+  if (!st.cfg.phrase || !L || !sg || sg.how === 'preview') return len;
+  const end = sg.start + len;
+  const ln = L.find(l => l.e && l.e >= end - 1 && l.e <= end + 4);
+  return ln ? ln.e - sg.start + 0.3 : len;
+}
 const fadeIn = () => ((FADE[st.cfg.fade] || FADE.off)[1] * 1000) || 200;
 
 async function playSong(s) {
@@ -533,7 +564,7 @@ async function prev() {
   if (P.backCur) P.upcoming.unshift(P.backCur);
   P.backCur = s; return playSong(s);
 }
-function rearm() { P.endGen = -1; P.fadeGen = -1; setVol(st.vol, 200); }
+function rearm() { P.endGen = -1; P.fadeGen = -1; resetRate(); setVol(st.vol, 200); }
 function seekTo(t) { rearm(); if (P.engine === 'mk') T(mk.seekToTime(t), 3000).catch(() => {}); else audio.currentTime = t; }
 function replay() { if (!P.cur?.seg) return; seekTo(P.engine === 'mk' ? P.cur.seg.start : 0); }
 function filterList(arr, quiet) {
@@ -637,6 +668,12 @@ setInterval(() => {
   if (UI.isOpen()) UI.progress(p);
   if (P.full || !playing) return;
   const fo = (FADE[st.cfg.fade] || FADE.off)[0];
+  if (fo && tapeMode()) {
+    // テープ減速: 減速している間は曲の時間がゆっくり進むので、終わりは時計で決める
+    if (P.fadeGen !== gen && p.c >= p.d - fo * 0.7 && p.c > 1) { P.fadeGen = gen; tapeOut(fo * 1000, gen); }
+    if (P.fadeGen !== gen && p.c >= p.d - 0.4) autoNext();
+    return;
+  }
   if (fo && P.fadeGen !== gen && p.c >= p.d - fo && p.c > 1) { P.fadeGen = gen; setVol(0, fo * 1000); }
   if (p.c >= p.d - (fo ? 0.1 : 0.4)) autoNext();
 }, 200);
@@ -1216,24 +1253,24 @@ const UI = {};
   // ---- シャッフルの好み（1画面に収まる設定シート） ----
   const CFG_ROWS = [
     ['mode', '長さ', [[10, '10秒'], [15, '15秒'], [30, '30秒'], ['chorus', 'サビ'], ['full', 'フル']]],
-    ['fade', 'フェード', [['off', 'なし'], ['s', '短め'], ['l', '長め']]],
+    ['fade', 'フェード', [['off', 'なし'], ['s', '短め'], ['l', '長め'], ['tape', 'テープ']]],
     ['year', '年代', [['all', '全部'], ['old', '〜99'], ['y00', '00年代'], ['y10', '10年代'], ['y20', '20年代'], ['new', '最新']]],
     ['top', 'ランキング', [[0, '全部'], [50, '上位50'], [20, '上位20']]],
     ['taste', '好みの反映', [[0, 'オフ'], [1, 'ふつう'], [2, '強め']]],
   ];
-  const CFG_TG = [['fresh', '初めての曲だけ'], ['noRep', '同じ人を続けない'], ['lyrOnly', '歌詞がある曲だけ'], ['noEx', 'Explicitを除く']];
+  const CFG_TG = [['phrase', '言葉の途中で切らない'], ['fresh', '初めての曲だけ'], ['noRep', '同じ人を続けない'], ['lyrOnly', '歌詞がある曲だけ'], ['noEx', 'Explicitを除く']];
   const cfgVal = k => k === 'mode' ? st.mode : k === 'fresh' ? st.fresh : st.cfg[k];
   const lab = (k, v) => (CFG_ROWS.find(r => r[0] === k)[2].find(o => String(o[0]) === String(v)) || [])[1] || '';
   function cfgSummary() {
     const c = st.cfg;
-    return [lab('mode', st.mode), c.fade === 'off' ? '' : 'フェード' + lab('fade', c.fade), st.fresh ? '初めてだけ' : '', c.year !== 'all' ? lab('year', c.year) : '', c.top ? lab('top', c.top) : '',
+    return [lab('mode', st.mode), c.fade === 'off' ? '' : tapeMode() ? 'テープ減速' : 'フェード' + lab('fade', c.fade), st.fresh ? '初めてだけ' : '', c.year !== 'all' ? lab('year', c.year) : '', c.top ? lab('top', c.top) : '',
       c.taste === 0 ? '好みオフ' : c.taste === 2 ? '好み強め' : '', c.lyrOnly ? '歌詞あり' : '', c.noEx ? 'Explicitなし' : ''].filter(Boolean).join(' ・ ');
   }
   function drawCfg() {
     $('cfg').innerHTML = `<div class="cfgh"><b>シャッフルの好み</b><button class="cfgx" id="shk-cfgx">完了</button></div>` +
       CFG_ROWS.map(([k, l, opts]) => `<div class="cr"><span>${l}</span><div class="cs" data-ck="${k}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(cfgVal(k)) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`).join('') +
       `<div class="ctg">${CFG_TG.map(([k, l]) => `<button data-tg="${k}" class="${cfgVal(k) ? 'on' : ''}">${ICON.check}${l}</button>`).join('')}</div>` +
-      `<div class="cnote">変えた設定は次の曲からすぐ効く。${isIOS ? 'iPhone は Apple の決まりで音量を動かせないので、フェードは効かない（PC では効く）。' : ''}</div>`;
+      `<div class="cnote">変えた設定は次の曲からすぐ効く。${isIOS ? 'iPhone は Safari の決まりで音量を動かせないので、フェードを選ぶと「テープが止まるみたいに減速して終わる」になる。' : 'テープ = 音量じゃなくて、テープが止まるみたいに減速して終わる。'}</div>`;
   }
   UI.cfgOpen = () => { drawCfg(); $('cfgw').hidden = false; };
   UI.cfgClose = () => { $('cfgw').hidden = true; if (view === 'find') { const y = $('main').scrollTop; render(); $('main').scrollTop = y; } };
