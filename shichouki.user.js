@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.2.2
+// @version      1.2.3
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -55,7 +55,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let mk = null;
 const hdr = () => ({ Authorization: 'Bearer ' + mk.developerToken, 'Music-User-Token': mk.musicUserToken, 'Content-Type': 'application/json' });
 const api = (path, opt) => fetch(API + path, Object.assign({ headers: hdr() }, opt || {}));
-const conv = x => ({ id: x.id, n: x.attributes.name, a: x.attributes.artistName, al: x.attributes.albumName, p: x.attributes.previews?.[0]?.url, art: x.attributes.artwork?.url || '', dur: (x.attributes.durationInMillis || 0) / 1000, lyr: x.attributes.hasTimeSyncedLyrics });
+const conv = x => ({ id: x.id, n: x.attributes.name, a: x.attributes.artistName, al: x.attributes.albumName, p: x.attributes.previews?.[0]?.url, art: x.attributes.artwork?.url || '', dur: (x.attributes.durationInMillis || 0) / 1000, lyr: x.attributes.hasTimeSyncedLyrics, ex: x.attributes.contentRating === 'explicit' });
 const art = (s, n) => (s.art || '').replace('{w}', n).replace('{h}', n);
 
 /* ---------------- 曲集め ---------------- */
@@ -217,6 +217,7 @@ async function loadKnown() {
   } catch (e) {}
 }
 let histSet = null;
+const blocked = s => !!(s && s.ex && mk && mk.restrictedEnabled);  // コンテンツ制限がオンのとき、Explicit の曲は再生できない
 const isKnown = id => { if (!histSet) histSet = new Set(st.hist.map(h => h.id)); return known.has(id) || !!st.added[id] || histSet.has(id); };
 async function artistsOf(ids) {
   const need = [...new Set(ids)].filter(i => !st.sart[i]);
@@ -275,6 +276,7 @@ const segLen = s => {
 
 async function playSong(s, opts) {
   opts = opts || {};
+  if (blocked(s)) { P.busy = false; return next(); }
   P.busy = true; stopAll(); P.cur = s; P.played.add(s.id);
   UI.nowPlaying(s, null);
   const c = await chorusOf(s);
@@ -310,7 +312,8 @@ async function onStationItem() {
   const it = mk.nowPlayingItem; if (!it) return;
   const id = String(it.attributes?.playParams?.catalogId || it.playParams?.catalogId || it.id);
   if (P.cur && P.cur.id === id) return;
-  if (st.fresh && isKnown(id) && (P.skipRun || 0) < 8) { P.skipRun = (P.skipRun || 0) + 1; mk.skipToNextItem().catch(() => {}); return; }
+  const ex = it.attributes?.contentRating === 'explicit' && mk.restrictedEnabled;
+  if ((ex || (st.fresh && isKnown(id))) && (P.skipRun || 0) < 8) { P.skipRun = (P.skipRun || 0) + 1; mk.skipToNextItem().catch(() => {}); return; }
   P.skipRun = 0;
   const tok = ++stationTok;
   const s = { id, n: it.title, a: it.artistName, art: it.attributes?.artwork?.url || '', dur: (it.playbackDuration || 0) / 1000 };
@@ -335,7 +338,7 @@ function prepUpcoming() {
 let refilling = false;
 async function refill() {
   if (!P.infinite || refilling) return; refilling = true;
-  try { const b = await randomBatch(); const have = new Set([...P.pool, ...P.upcoming].map(s => s.id)); b.forEach(s => { if (!P.played.has(s.id) && !have.has(s.id) && !(st.fresh && isKnown(s.id))) { P.pool.push(s); have.add(s.id); } }); } catch (e) {}
+  try { const b = await randomBatch(); const have = new Set([...P.pool, ...P.upcoming].map(s => s.id)); b.forEach(s => { if (!P.played.has(s.id) && !have.has(s.id) && !blocked(s) && !(st.fresh && isKnown(s.id))) { P.pool.push(s); have.add(s.id); } }); } catch (e) {}
   refilling = false; UI.queue();
 }
 async function next() {
@@ -359,7 +362,7 @@ async function prev() {
 function replay() { if (!P.cur?.seg) return; if (P.engine === 'mk') mk.seekToTime(P.cur.seg.start); else audio.currentTime = 0; }
 async function start(list, inf, label, keepKnown) {
   const m = new Map(); list.forEach(s => s && m.set(s.id, s));
-  let arr = [...m.values()];
+  let arr = [...m.values()].filter(x => !blocked(x));
   if (st.fresh && !keepKnown && !inf) { const f = arr.filter(x => !isKnown(x.id)); if (f.length) arr = f; else UI.toast('全部聴いたことある曲だった'); }
   stopAll(); P.station = null; P.pool = arr; P.upcoming = []; P.played = new Set(); P.infinite = !!inf; P.back = []; P.backCur = null; P.label = label || '';
   if (!P.pool.length && !inf) { UI.toast('流せる曲がない'); return; }
@@ -371,6 +374,7 @@ async function start(list, inf, label, keepKnown) {
   P.full = false; prepUpcoming(); next();
 }
 async function playOne(s) {
+  if (blocked(s)) { UI.toast('コンテンツ制限で再生できない曲'); return; }
   P.station = null; P.pool = []; P.upcoming = []; P.infinite = false; P.label = '';
   if (st.mode === 'full') { P.full = true; P.engine = 'mk'; stopAll(); await mk.setQueue({ song: s.id, startPlaying: true }); setVol(st.vol); P.cur = s; UI.nowPlaying(s, null); UI.setPlaying(true); pushHist(s); return; }
   P.full = false; if (P.backCur) P.back.push(P.backCur); P.backCur = s; playSong(s, { fromBack: true }); UI.queue();
