@@ -1,18 +1,18 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.3.1
+// @version      1.4.0
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
 // @run-at       document-idle
 // @noframes
-// @inject-into  page
+// @inject-into  content
 // @updateURL    https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // @downloadURL  https://k2-so-01.github.io/shuffle-shichouki/shichouki.user.js
 // ==/UserScript==
 
-(function () {
+function shkMain() {
 'use strict';
 if (window.top !== window || window.__shk) return; window.__shk = true;
 
@@ -842,4 +842,18 @@ const UI = {};
   for (let i = 0; i < 60 && !mk.isAuthorized; i++) await sleep(1000);
   if (mk.isAuthorized) { ensurePlaylist().then(() => UI.refreshList()); UI.loadRecs(); loadKnown(); }
 })();
+}
+
+/* ---------------- ページ本体に読み込ませる ----------------
+   iPhone の Userscripts など、拡張機能の世界からは Apple Music の再生機能に触れないので、
+   ページ側に blob: のスクリプトとして差し込んで動かす（Apple Music のCSPで blob: は許可されている） */
+(function inject() {
+  if (window.top !== window) return;
+  if (document.documentElement.dataset.shk) return;
+  document.documentElement.dataset.shk = '1';
+  const code = '(' + shkMain.toString() + ')();';
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  const sc = document.createElement('script');
+  sc.src = url; sc.onload = () => { URL.revokeObjectURL(url); sc.remove(); };
+  (document.head || document.documentElement).appendChild(sc);
 })();
