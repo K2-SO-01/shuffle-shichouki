@@ -26,7 +26,7 @@ setInterval(()=>{if(playing)t+=0.25*(window.SPEED||1)},250);
 window.MusicKit={getInstance:()=>mk,PlaybackStates:{}};
 window.ERR=[]; addEventListener('error',e=>ERR.push(e.message)); addEventListener('unhandledrejection',e=>ERR.push('UR '+(e.reason&&e.reason.message)));
 localStorage.clear();
-const code=await fetch('https://raw.githubusercontent.com/K2-SO-01/shuffle-shichouki/test/shichouki.user.js?'+Date.now(),{cache:'no-store'}).then(r=>r.text());
+const code=await fetch('https://raw.githubusercontent.com/K2-SO-01/shuffle-shichouki/'+window.SHA+'/shichouki.user.js',{cache:'no-store'}).then(r=>r.text());
 (0,eval)(code);
 window.W=ms=>new Promise(r=>setTimeout(r,ms));
 Object.defineProperty(window,"D",{get:()=>window.__shkDbg,configurable:true}); window.NT=()=>document.querySelector('#shk-nt')?.textContent;
