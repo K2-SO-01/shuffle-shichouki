@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.1.0
+// @version      1.1.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -64,7 +64,7 @@ async function search(term, limit, offset) {
 const KANA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわがぎぐげござじずぜぞだでどばびぶべぼ', ABC = 'abcdefghijklmnoprstuwy';
 const WORDS = 'love night summer dream heart fire blue rain star home life run sky time light dance city moon baby world feel tonight forever young 恋 夜 夢 空 春 夏 雨 花 君 涙 光 風 海 星 心 街 青 愛 雪 桜 未来 世界 東京 さよなら'.split(' ');
 async function randomBatch() {
-  const terms = [...Array(8)].map(() => { const m = Math.random(); return m < .3 ? R([...KANA]) + R([...KANA]) : m < .55 ? R([...ABC]) + R([...ABC]) : R(WORDS); });
+  const terms = [...Array(6)].map(() => { const m = Math.random(); return m < .3 ? R([...KANA]) + R([...KANA]) : m < .55 ? R([...ABC]) + R([...ABC]) : R(WORDS); });
   return (await Promise.all(terms.map(t => search(t, 25, Math.floor(Math.random() * 4) * 25).catch(() => [])))).flat();
 }
 async function load(t, id) {
@@ -134,9 +134,15 @@ function analyzeTTML(ttml) {
   const len = Math.min(55, Math.max(10, pick.e - start + 0.8));
   return { start, len, how, sections: divs.map(d => ({ b: d.b, e: d.e, ch: /chorus|hook|refrain/i.test(d.part) })) };
 }
-const pending = {};
+const pending = {}, secMem = {};
+let chorusSaveT = null;
+function saveChorus() {
+  clearTimeout(chorusSaveT);
+  chorusSaveT = setTimeout(() => { const k = Object.keys(st.chorus); if (k.length > 1500) k.slice(0, k.length - 1200).forEach(x => delete st.chorus[x]); LS.set('chorus', st.chorus); }, 3000);
+}
+const withSec = id => st.chorus[id] ? { ...st.chorus[id], sections: secMem[id] } : null;
 function chorusOf(s) {
-  if (s.id in st.chorus) return Promise.resolve(st.chorus[s.id]);
+  if (s.id in st.chorus) return Promise.resolve(withSec(s.id));
   if (pending[s.id]) return pending[s.id];
   return pending[s.id] = (async () => {
     let r = null;
@@ -146,11 +152,11 @@ function chorusOf(s) {
         if (res.ok) { const j = await res.json(); const t = j?.data?.[0]?.attributes?.ttml || ''; if (t) r = analyzeTTML(t); }
       }
     } catch (e) {}
-    st.chorus[s.id] = r;
-    const keys = Object.keys(st.chorus); if (keys.length > 3000) keys.slice(0, 500).forEach(k => delete st.chorus[k]);
-    LS.set('chorus', st.chorus);
+    if (r) secMem[s.id] = r.sections;
+    st.chorus[s.id] = r ? { start: Math.round(r.start * 10) / 10, len: Math.round(r.len), how: r.how } : null;
+    saveChorus();
     delete pending[s.id];
-    return r;
+    return withSec(s.id);
   })();
 }
 
@@ -272,7 +278,7 @@ async function onStationItem() {
 function pickOne() { return P.pool.length ? P.pool.splice(Math.floor(Math.random() * P.pool.length), 1)[0] : null; }
 function prepUpcoming() {
   while (P.upcoming.length < 6) { const s = pickOne(); if (!s) break; P.upcoming.push(s); }
-  P.upcoming.slice(0, 4).forEach(s => chorusOf(s));
+  P.upcoming.slice(0, 2).forEach(s => chorusOf(s));
   if (P.infinite && P.pool.length < 30) refill();
   UI.queue();
 }
@@ -332,8 +338,10 @@ function pos() {
 let fading = false;
 setInterval(() => {
   if (!mk || !P.cur || P.busy) return;
+  const playingNow = P.engine === 'pv' ? !audio.paused : mk.isPlaying;
+  if (!playingNow && !UI.isOpen()) return;
   const p = pos(); if (!p) return;
-  UI.progress(p);
+  if (UI.isOpen()) UI.progress(p);
   if (P.full) return;
   const playing = P.engine === 'mk' ? mk.isPlaying : !audio.paused;
   if (!playing) return;
@@ -343,7 +351,7 @@ audio.onended = () => { if (!P.full) next(); };
 function pushHist(s) {
   st.hist = st.hist.filter(h => h.id !== s.id);
   st.hist.unshift({ id: s.id, n: s.n, a: s.a, art: s.art, p: s.p, lyr: s.lyr, t: Date.now() });
-  if (st.hist.length > 300) st.hist.length = 300;
+  if (st.hist.length > 200) st.hist.length = 200;
   LS.set('hist', st.hist); UI.refreshList('hist');
 }
 async function like() {
@@ -648,7 +656,7 @@ const UI = {};
     }
     if (h) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  UI.show = show;
+  UI.show = show; UI.isOpen = () => !root.hidden;
   render();
 })();
 
