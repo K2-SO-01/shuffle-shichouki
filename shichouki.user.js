@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         シャッフル試聴機
 // @namespace    https://github.com/K2-SO-01/shuffle-shichouki
-// @version      1.7.0
+// @version      1.7.1
 // @description  Apple Music のサビだけをシャッフルで聴く。気に入った曲はワンタッチでプレイリストへ。
 // @match        https://music.apple.com/*
 // @grant        none
@@ -475,6 +475,7 @@ async function like() {
 const CSS = `
 #shk-open{position:fixed;right:20px;bottom:96px;z-index:2147483000;height:44px;padding:0 18px 0 14px;border-radius:22px;border:.5px solid #ffffff30;background:linear-gradient(135deg,#fa2d48,#c2185b);color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;box-shadow:0 8px 24px #fa2d4855,0 2px 6px #0004;cursor:pointer;display:inline-flex;align-items:center;gap:7px;letter-spacing:.2px}
 #shk-open svg{width:18px;height:18px;fill:currentColor}
+#shk-open[hidden],#shk .tmchip[hidden]{display:none!important}
 #shk{--bg:#141416;--side:rgba(30,30,33,.72);--panel:#18181b;--card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.1);--line:rgba(255,255,255,.08);--ink:#f5f5f7;--sub:rgba(235,235,245,.55);--red:#fa2d48;--hover:rgba(255,255,255,.06);--glass:rgba(28,28,30,.72);--art:none;
  position:fixed;inset:0;z-index:2147483001;display:grid;grid-template-columns:240px minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr) 88px;background:var(--bg);color:var(--ink);
  font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.1px}
@@ -505,7 +506,7 @@ const CSS = `
 @keyframes shkIn{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 #shk h1{font-size:34px;font-weight:800;margin:0 0 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;white-space:nowrap;letter-spacing:-.6px;line-height:1.1}
 #shk h2{font-size:20px;font-weight:700;margin:30px 0 12px;letter-spacing:-.3px}
-#shk .pill{height:34px;padding:0 16px;border-radius:17px;background:var(--red);color:#fff;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:0;transition:transform .1s,filter .15s;box-shadow:0 4px 14px #fa2d4833}
+#shk .pill{flex:none;height:34px;padding:0 16px;border-radius:17px;background:var(--red);color:#fff;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:0;transition:transform .1s,filter .15s;box-shadow:0 4px 14px #fa2d4833}
 #shk .pill:hover{filter:brightness(1.08)}#shk .pill:active{transform:scale(.97)}
 #shk .pill svg{width:15px;height:15px}
 #shk .pill:disabled{opacity:.35;cursor:default;box-shadow:none}
@@ -633,7 +634,8 @@ const CSS = `
  #shk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);font-size:15px}
  #shk .side,#shk .keys{display:none}
  #shk .main{grid-row:1;grid-column:1;padding:calc(18px + env(safe-area-inset-top)) 18px calc(170px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
- #shk h1{font-size:32px;gap:8px;margin-bottom:14px}
+ #shk h1{font-size:32px;gap:8px;margin-bottom:16px;white-space:normal}
+ #shk h1 .pill{flex:none}
  #shk h1 .pill{height:32px;padding:0 13px;font-size:13px}
  #shk h2{font-size:21px;margin:26px 0 12px}
  #shk .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
